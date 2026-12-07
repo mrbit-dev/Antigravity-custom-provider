@@ -1,5 +1,6 @@
 # Binaries
-arg-luna
+/arg-luna
+/arg-luna.exe
 bin/
 
 # Local config and data

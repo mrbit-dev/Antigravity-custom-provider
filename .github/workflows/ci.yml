@@ -1,0 +1,40 @@
+name: arg-luna-ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Format check
+        shell: bash
+        run: test -z "$(gofmt -l .)"
+      - name: Unit tests
+        run: go test ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Race tests
+        run: go test -race ./...
+      - name: Cross-build matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            os=${target%/*}
+            arch=${target#*/}
+            GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=ci" -o "/tmp/arg-luna-${os}-${arch}" ./cmd/arg-luna
+          done
+      - name: Generate release metadata
+        run: go run ./cmd/arg-luna release-metadata --dir=/tmp/arg-luna-metadata --version=ci
+      - name: Verify release metadata tests
+        run: go test ./internal/release -run 'TestManifest|TestBuildReleaseMetadata|TestVerify' -count=1
+

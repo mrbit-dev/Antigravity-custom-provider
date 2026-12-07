@@ -1,0 +1,4 @@
+arg-luna is an independent implementation inspired by publicly documented gateway patterns.
+
+No upstream source code has been copied into the initial implementation. If compatible MIT-licensed
+code is added in a future change, its original copyright and license notice will be recorded here.

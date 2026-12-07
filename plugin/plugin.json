@@ -1,0 +1,7 @@
+{
+  "name": "arg-luna",
+  "version": "0.1.0",
+  "description": "Local-first arg-luna gateway companion",
+  "sidecars": ["studio"],
+  "mcp": "arg-luna mcp"
+}

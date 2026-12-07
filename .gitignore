@@ -1,0 +1,14 @@
+# Binaries
+arg-luna
+bin/
+
+# Local config and data
+.luna-data/
+*.local.json
+
+# IDE
+.vscode/
+.idea/
+
+# Local Claude planning/context
+.claude/

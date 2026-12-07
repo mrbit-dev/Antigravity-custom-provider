@@ -1,0 +1,6 @@
+{
+  "name": "arg-luna-telemetry",
+  "command": "arg-luna",
+  "args": ["mcp"],
+  "readOnly": true
+}

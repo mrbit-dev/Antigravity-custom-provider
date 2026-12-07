@@ -148,6 +148,9 @@ func run(args []string) error {
 				manifestVersion = arg[10:]
 			}
 		}
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return err
+		}
 		prov, err := release.MarshalMetadata(release.BuildProvenance(manifestVersion, "local-source", time.Now()))
 		if err != nil {
 			return err
@@ -170,6 +173,9 @@ func run(args []string) error {
 			if len(arg) > 10 && arg[:10] == "--version=" {
 				manifestVersion = arg[10:]
 			}
+		}
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return err
 		}
 		manifest, err := release.BuildManifest(dir, manifestVersion, time.Now())
 		if err != nil {

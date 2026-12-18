@@ -18,7 +18,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: stable
+          cache: false
       - name: Format check
         if: runner.os == 'Linux'
         shell: bash
@@ -42,7 +43,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: stable
+          cache: false
       - name: Cross-build matrix
         shell: bash
         run: |

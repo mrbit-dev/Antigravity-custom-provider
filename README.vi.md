@@ -52,11 +52,11 @@
 
 - **Windows (PowerShell):**
   ```powershell
-  irm https://raw.githubusercontent.com/mrbit-dev/Antigravity-custom-provider/master/get.ps1 | iex
+  irm https://raw.githubusercontent.com/mrbit-dev/Antigravity-custom-provider/main/get.ps1 | iex
   ```
 - **Linux / macOS:**
   ```sh
-  curl -fsSL https://raw.githubusercontent.com/mrbit-dev/Antigravity-custom-provider/master/get.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/mrbit-dev/Antigravity-custom-provider/main/get.sh | sh
   ```
 
 Lệnh cài sẽ đưa `arg-luna` vào thư mục binary (`%LOCALAPPDATA%\arg-luna\bin` trên Windows, `~/.local/bin` trên Linux/macOS), đăng ký service chạy nền khi khởi động máy, cài plugin chính thức **Luna Studio** (`~/.gemini/config/plugins/arg-luna`) và đồng bộ sẵn vào Antigravity App, IDE, Hub và CLI.

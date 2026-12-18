@@ -52,11 +52,11 @@
 
 - **Windows (PowerShell):**
   ```powershell
-  irm https://raw.githubusercontent.com/mrbit-dev/Antigravity-custom-provider/master/get.ps1 | iex
+  irm https://raw.githubusercontent.com/mrbit-dev/Antigravity-custom-provider/main/get.ps1 | iex
   ```
 - **Linux / macOS:**
   ```sh
-  curl -fsSL https://raw.githubusercontent.com/mrbit-dev/Antigravity-custom-provider/master/get.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/mrbit-dev/Antigravity-custom-provider/main/get.sh | sh
   ```
 
 Adds `arg-luna` to your binary directory (`%LOCALAPPDATA%\arg-luna\bin` on Windows, `~/.local/bin` on Linux/macOS), sets up the background startup service, installs the official **Luna Studio** sidecar plugin (`~/.gemini/config/plugins/arg-luna`), and synchronizes Antigravity App, IDE, Hub, and CLI.

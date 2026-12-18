@@ -1,3 +1,3 @@
-# arg-luna companion plugin
+# arg-luna companion
 
-This directory contains original, minimal companion metadata. It does not install itself, execute arbitrary shell commands, or contain copied upstream assets. MCP is read-only and is launched explicitly as `arg-luna mcp`.
+Read-only companion metadata, rules, and gateway skills. Launch MCP with `arg-luna mcp`.

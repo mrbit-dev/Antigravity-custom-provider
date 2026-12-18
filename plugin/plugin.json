@@ -1,7 +1,7 @@
 {
   "name": "arg-luna",
   "version": "0.1.0",
-  "description": "Local-first arg-luna gateway companion",
-  "sidecars": ["studio"],
-  "mcp": "arg-luna mcp"
+  "description": "Self-contained Luna Studio sidecar inside Antigravity plus read-only MCP telemetry tools.",
+  "readOnly": true,
+  "mcpConfig": "./mcp_config.json"
 }

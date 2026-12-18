@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"arg-luna/internal/protocol"
 )
@@ -69,8 +70,21 @@ func streamError(err error) map[string]any {
 }
 
 func (s *Server) streamOpenAI(w http.ResponseWriter, r *http.Request, req protocol.ChatRequest) {
-	st, err := s.router.Stream(r.Context(), req)
+	_, rt := s.current()
+	start := time.Now()
+	model := rt.ResolveModel(req.Model)
+	provID := rt.ProviderFor(model)
+	status := http.StatusOK
+	var usage protocol.Usage
+	var streamErr error
+	defer func() {
+		s.recordTelemetry(w, "openai", true, model, provID, status, start, usage, streamErr)
+	}()
+
+	st, err := rt.Stream(r.Context(), req)
 	if err != nil {
+		status = errorStatus(err)
+		streamErr = err
 		s.writeError(w, err)
 		return
 	}
@@ -104,6 +118,8 @@ func (s *Server) streamOpenAI(w http.ResponseWriter, r *http.Request, req protoc
 		ev, recvErr := st.Recv()
 		if recvErr != nil {
 			if !finished && !streamEnded(r.Context(), recvErr) {
+				status = errorStatus(recvErr)
+				streamErr = recvErr
 				_ = write(streamError(recvErr))
 			}
 			return
@@ -122,8 +138,11 @@ func (s *Server) streamOpenAI(w http.ResponseWriter, r *http.Request, req protoc
 				return
 			}
 		case protocol.EventUsage:
-			if ev.Usage != nil && !write(map[string]any{"id": ev.ID, "object": "chat.completion.chunk", "choices": []any{}, "usage": ev.Usage}) {
-				return
+			if ev.Usage != nil {
+				usage = *ev.Usage
+				if !write(map[string]any{"id": ev.ID, "object": "chat.completion.chunk", "choices": []any{}, "usage": ev.Usage}) {
+					return
+				}
 			}
 		case protocol.EventDone:
 			if !finish(ev.FinishReason) {
@@ -133,6 +152,8 @@ func (s *Server) streamOpenAI(w http.ResponseWriter, r *http.Request, req protoc
 		case protocol.EventError:
 			if !finished {
 				finished = true
+				status = errorStatus(ev.Error)
+				streamErr = ev.Error
 				_ = write(streamError(ev.Error))
 			}
 			return
@@ -141,8 +162,21 @@ func (s *Server) streamOpenAI(w http.ResponseWriter, r *http.Request, req protoc
 }
 
 func (s *Server) streamAnthropic(w http.ResponseWriter, r *http.Request, req protocol.ChatRequest) {
-	st, err := s.router.Stream(r.Context(), req)
+	_, rt := s.current()
+	start := time.Now()
+	model := rt.ResolveModel(req.Model)
+	provID := rt.ProviderFor(model)
+	status := http.StatusOK
+	var usage protocol.Usage
+	var streamErr error
+	defer func() {
+		s.recordTelemetry(w, "anthropic", true, model, provID, status, start, usage, streamErr)
+	}()
+
+	st, err := rt.Stream(r.Context(), req)
 	if err != nil {
+		status = errorStatus(err)
+		streamErr = err
 		s.writeError(w, err)
 		return
 	}
@@ -179,6 +213,8 @@ func (s *Server) streamAnthropic(w http.ResponseWriter, r *http.Request, req pro
 		ev, recvErr := st.Recv()
 		if recvErr != nil {
 			if !finished && !streamEnded(r.Context(), recvErr) {
+				status = errorStatus(recvErr)
+				streamErr = recvErr
 				_ = write("error", streamError(recvErr))
 			}
 			return
@@ -204,6 +240,10 @@ func (s *Server) streamAnthropic(w http.ResponseWriter, r *http.Request, req pro
 			if !write("content_block_delta", map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]string{"type": "text_delta", "text": ev.Text}}) {
 				return
 			}
+		case protocol.EventUsage:
+			if ev.Usage != nil {
+				usage = *ev.Usage
+			}
 		case protocol.EventDone:
 			if !finish(ev.FinishReason) {
 				return
@@ -212,6 +252,8 @@ func (s *Server) streamAnthropic(w http.ResponseWriter, r *http.Request, req pro
 		case protocol.EventError:
 			if !finished {
 				finished = true
+				status = errorStatus(ev.Error)
+				streamErr = ev.Error
 				_ = write("error", streamError(ev.Error))
 			}
 			return

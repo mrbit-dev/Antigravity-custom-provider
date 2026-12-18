@@ -128,25 +128,44 @@ func ValidateCallback(p PKCE, state, nonce string) error {
 	return nil
 }
 
-func ExchangeCode(ctx context.Context, client *http.Client, endpoint, clientID, redirectURI, code string, p PKCE) (Token, error) {
-	if client == nil {
-		client = http.DefaultClient
-	}
+func validateTokenEndpoint(endpoint string) error {
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Host == "" {
-		return Token{}, fmt.Errorf("token endpoint must be HTTPS or local development")
+		return fmt.Errorf("token endpoint must be HTTPS or local development")
 	}
 	if u.Scheme != "https" {
 		host := strings.ToLower(u.Hostname())
 		if u.Scheme != "http" || (host != "127.0.0.1" && host != "localhost" && host != "::1") {
-			return Token{}, fmt.Errorf("token endpoint must be HTTPS or local development")
+			return fmt.Errorf("token endpoint must be HTTPS or local development")
 		}
 	}
+	return nil
+}
 
+func ExchangeCode(ctx context.Context, client *http.Client, endpoint, clientID, redirectURI, code string, p PKCE) (Token, error) {
 	if p.Verifier == "" || code == "" || clientID == "" {
 		return Token{}, fmt.Errorf("oauth code exchange parameters are incomplete")
 	}
 	form := url.Values{"grant_type": {"authorization_code"}, "client_id": {clientID}, "redirect_uri": {redirectURI}, "code": {code}, "code_verifier": {p.Verifier}}
+	return postTokenForm(ctx, client, endpoint, form)
+}
+
+// RefreshAccessToken exchanges a refresh_token for a new access token.
+func RefreshAccessToken(ctx context.Context, client *http.Client, endpoint, clientID, refreshToken string) (Token, error) {
+	if clientID == "" || refreshToken == "" {
+		return Token{}, fmt.Errorf("oauth refresh parameters are incomplete")
+	}
+	form := url.Values{"grant_type": {"refresh_token"}, "client_id": {clientID}, "refresh_token": {refreshToken}}
+	return postTokenForm(ctx, client, endpoint, form)
+}
+
+func postTokenForm(ctx context.Context, client *http.Client, endpoint string, form url.Values) (Token, error) {
+	if client == nil {
+		client = http.DefaultClient
+	}
+	if err := validateTokenEndpoint(endpoint); err != nil {
+		return Token{}, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
 		return Token{}, err

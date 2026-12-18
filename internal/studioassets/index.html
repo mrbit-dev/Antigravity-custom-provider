@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Luna Studio</title>
+  <!-- LUNA_PRELOAD -->
+  <link rel="stylesheet" href="/studio/assets/app.css">
+</head>
+<body>
+<div class="studio">
+  <header class="header">
+    <div class="header-row">
+      <h1 class="studio-title">
+        <svg class="studio-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
+        </svg>
+        <span data-i18n="nav.title">Luna Studio</span>
+        <span class="badge b-gray" id="verBadge">v—</span>
+      </h1>
+      <div class="header-actions">
+        <span class="live" id="status-pill" role="status" title="Connecting to Arg-Luna gateway...">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="status-label" data-i18n="status.connecting">Connecting</span>
+        </span>
+        <button type="button" class="btn btn-primary btn-sm hidden" id="btn-save" data-i18n="common.save_apply">Save &amp; Apply</button>
+        <div class="segmented lang-toggle" id="lang-toggle" role="group" aria-label="Language">
+          <button type="button" class="seg-btn active" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="seg-btn" data-lang="vi" aria-pressed="false">VI</button>
+        </div>
+        <button type="button" class="icon-btn" id="btn-refresh" title="Refresh" aria-label="Refresh status">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.67L13.5 5.5"/><path d="M13.5 2.5v3h-3"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-theme" title="Theme: auto" aria-label="Toggle color theme">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.75v1.5M8 12.75v1.5M3.58 3.58l1.06 1.06M11.36 11.36l1.06 1.06M1.75 8h1.5M12.75 8h1.5M3.58 12.42l1.06-1.06M11.36 4.64l1.06-1.06"/></svg>
+        </button>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Luna Studio sections">
+      <button type="button" role="tab" id="tabbtn-models" class="tab active" data-tab="models" aria-controls="panel-models" aria-selected="true"><span data-i18n="nav.models">Models</span> <span class="tab-count" id="cnt-models"></span></button>
+      <button type="button" role="tab" id="tabbtn-usage" class="tab" data-tab="usage" aria-controls="panel-usage" aria-selected="false" tabindex="-1" data-i18n="nav.usage">Usage</button>
+      <button type="button" role="tab" id="tabbtn-connect" class="tab" data-tab="connect" aria-controls="panel-connect" aria-selected="false" tabindex="-1"><span data-i18n="nav.connect">Connect</span> <span class="tab-count" id="cnt-prov"></span></button>
+      <button type="button" role="tab" id="tabbtn-more" class="tab" data-tab="more" aria-controls="panel-more" aria-selected="false" tabindex="-1" data-i18n="nav.more">More</button>
+      <button type="button" role="tab" id="tabbtn-advanced" class="tab" data-tab="advanced" aria-controls="panel-advanced" aria-selected="false" tabindex="-1" data-i18n="nav.advanced">Advanced</button>
+    </nav>
+  </header>
+
+  <main class="main">
+    <div id="alerts" class="alerts" aria-live="polite">
+      <div id="alert-offline" class="notice notice-err hidden" role="alert">
+        <div>
+          <div class="notice-title" data-i18n="status.gateway_offline">Gateway offline</div>
+          <div class="notice-text" data-i18n="status.gateway_offline_desc">Cannot reach the local Arg-Luna gateway on 127.0.0.1. Start it with arg-luna serve.</div>
+        </div>
+        <div class="notice-actions">
+          <button type="button" class="btn btn-sm" id="btn-retry-offline" data-i18n="common.retry">Retry</button>
+        </div>
+      </div>
+
+      <div id="alert-welcome" class="notice hidden">
+        <div>
+          <div class="notice-title" data-i18n="status.welcome_title">Welcome to Luna Studio</div>
+          <div class="notice-text" data-i18n="status.welcome_text">Connect a preset, custom proxy, or scan local runtimes to bring custom models into Antigravity alongside Google models.</div>
+        </div>
+        <div class="notice-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-welcome-connect" data-i18n="nav.connect">Connect</button>
+        </div>
+      </div>
+
+      <div id="alert-restart" class="notice notice-warn hidden" role="status">
+        <div>
+          <div class="notice-title" data-i18n="status.restart_title">Antigravity settings updated</div>
+          <div class="notice-text" data-i18n="status.restart_desc">Settings changed on disk. Restart Antigravity (Desktop App or IDE) once to reload the model picker.</div>
+        </div>
+        <div class="notice-actions">
+          <button type="button" class="icon-btn sm" id="btn-dismiss-restart" title="Dismiss" aria-label="Dismiss restart hint">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 1: MODELS -->
+    <section class="panel active" id="panel-models" role="tabpanel" aria-labelledby="tabbtn-models">
+      <div class="catalog-tools">
+        <label class="search">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/></svg>
+          <input type="search" id="model-search" placeholder="Search models or providers..." autocomplete="off">
+        </label>
+        <span class="catalog-count" id="catalog-count"></span>
+        <button type="button" class="btn btn-sm" id="btn-connect-models" data-i18n="catalog.connect_btn">+ Connect</button>
+      </div>
+
+      <div class="card card-flush" id="models-catalog"></div>
+
+      <div class="card">
+        <details class="disclosure" style="margin-top:0;border-top:0;padding-top:0;">
+          <summary data-i18n="catalog.add_manual">+ Add model manually</summary>
+          <div class="disclosure-body grid-2">
+            <div class="field"><label for="addModelProvider" data-i18n="common.provider">Provider</label><select id="addModelProvider"></select></div>
+            <div class="field"><label for="addModelId" data-i18n="catalog.model_id">Model ID</label><input id="addModelId" type="text" placeholder="e.g. gpt-4.1"></div>
+            <div class="field"><label for="addModelAlias" data-i18n="catalog.alias">Alias (optional)</label><input id="addModelAlias" type="text" placeholder="e.g. fast"></div>
+            <div class="field" style="justify-content:flex-end;">
+              <div class="toggle-row">
+                <span class="toggle-label" data-i18n="catalog.supports_tools">Supports Tools</span>
+                <label class="switch"><input id="addModelTools" type="checkbox" checked><span class="switch-track"></span></label>
+              </div>
+            </div>
+          </div>
+          <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+            <button type="button" class="btn btn-primary btn-sm" id="addModelBtn" data-i18n="catalog.add_btn">Add model</button>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- TAB 2: USAGE -->
+    <section class="panel" id="panel-usage" role="tabpanel" aria-labelledby="tabbtn-usage">
+      <div class="meta-line">
+        <span><span data-i18n="usage.gateway">Gateway</span> <code id="meta-endpoint">127.0.0.1:24180</code> · <span data-i18n="usage.up">up</span> <strong id="meta-uptime">0s</strong></span>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="ghost-btn sm" id="btn-reset-breakers" data-i18n="usage.reset_breakers">Reset breakers</button>
+          <button type="button" class="ghost-btn sm" id="btn-reset-metrics" data-i18n="usage.clear_metrics">Clear metrics</button>
+          <button type="button" class="ghost-btn sm" id="exportJsonBtn" data-i18n="usage.export_json">Export JSON</button>
+          <button type="button" class="ghost-btn sm" id="exportCsvBtn" data-i18n="usage.export_csv">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi-cell">
+          <div class="kl" data-i18n="usage.kpi_requests">Requests</div>
+          <div class="kv" id="k-req">—</div>
+          <div class="ks" id="k-err">—</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kl" data-i18n="usage.kpi_cache">Cache hit rate</div>
+          <div class="kv ok" id="k-cache">—</div>
+          <div class="ks" id="k-ctok">—</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kl" data-i18n="usage.kpi_latency">Average latency</div>
+          <div class="kv" id="k-lat">—</div>
+          <div class="ks" id="k-p95">—</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kl" data-i18n="usage.kpi_tokens">Total tokens</div>
+          <div class="kv" id="k-tok">—</div>
+          <div class="ks" id="k-tok-split">—</div>
+        </div>
+      </div>
+
+      <div class="usage-prov-list" id="usage-providers"></div>
+
+      <div class="card">
+        <div class="ch">
+          <span class="ch-title" data-i18n="usage.traffic_title">Traffic &amp; cache share</span>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div class="legend">
+              <span><i class="lg-dot" style="background:var(--by-primary)"></i><span data-i18n="usage.legend_requests">Requests</span></span>
+              <span><i class="lg-dot" style="background:var(--by-success)"></i><span data-i18n="usage.legend_cached">Cached</span></span>
+              <span><i class="lg-dot" style="background:var(--by-error)"></i><span data-i18n="usage.legend_errors">Errors</span></span>
+            </div>
+            <div class="segmented" id="chart-range">
+              <button type="button" class="seg-btn active" data-range="hourly">24h</button>
+              <button type="button" class="seg-btn" data-range="daily">14d</button>
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrap" id="chart-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CONNECT -->
+    <section class="panel" id="panel-connect" role="tabpanel" aria-labelledby="tabbtn-connect">
+      <div class="card">
+        <div class="ch">
+          <span class="ch-title" data-i18n="provider.add_heading">Add API provider</span>
+          <div class="segmented" id="preset-cat-seg">
+            <button type="button" class="seg-btn active" data-preset-cat="all">All</button>
+            <button type="button" class="seg-btn" data-preset-cat="cloud">Cloud</button>
+            <button type="button" class="seg-btn" data-preset-cat="local">Local</button>
+          </div>
+        </div>
+        <div class="mut" style="margin-bottom:10px;" data-i18n="provider.add_desc">Pick from 19 built-in presets or scan Ollama, LM Studio, vLLM, and llama.cpp locally.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <select id="presetSelect" aria-label="API provider preset" style="flex:1;min-width:190px;"></select>
+          <button type="button" class="btn btn-primary btn-sm" id="addPresetBtn" data-i18n="provider.add_btn">Add provider</button>
+          <button type="button" class="btn btn-sm" id="scanLocalBtn" data-i18n="provider.detect_local">Detect local</button>
+        </div>
+        <div class="grid-2" style="margin-top:10px;">
+          <div class="field"><label for="presetApiKey" data-i18n="provider.api_key">API Key (optional, stored encrypted)</label><input id="presetApiKey" type="password" autocomplete="off" placeholder="sk-... (stored encrypted)"></div>
+          <div class="field"><label for="presetModels" data-i18n="provider.models_opt">Models (comma-separated, optional)</label><input id="presetModels" type="text" placeholder="auto-fetch or preset default"></div>
+        </div>
+        <details class="disclosure">
+          <summary data-i18n="provider.preset_opts">Advanced preset overrides &amp; local quick-sync</summary>
+          <div class="disclosure-body grid-2">
+            <div class="field"><label for="presetBaseUrl">Base URL Override</label><input id="presetBaseUrl" type="text" placeholder="uses preset URL"></div>
+            <div class="field"><label for="presetKeyEnv">API Key Env (OS variable name)</label><input id="presetKeyEnv" type="text" placeholder="uses preset env var"></div>
+          </div>
+          <div class="toggle-row" style="margin-top:8px;">
+            <span class="toggle-label" data-i18n="provider.auto_fetch">Auto-fetch /models when Models field is empty</span>
+            <label class="switch"><input id="presetAutoFetch" type="checkbox" checked><span class="switch-track"></span></label>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="btn btn-sm" id="addLocalBtn" data-i18n="provider.add_detected">Quick Add Detected</button>
+            <button type="button" class="btn btn-primary btn-sm" id="addSyncLocalBtn" data-i18n="provider.add_sync_detected">Add &amp; Sync All</button>
+          </div>
+        </details>
+        <div id="localRuntimesList" class="list-rows" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="ch"><span class="ch-title" data-i18n="provider.custom_heading">Custom Provider / Proxy</span></div>
+        <div class="grid-2">
+          <div class="field"><label for="customProvId">Provider ID</label><input id="customProvId" type="text" placeholder="proxy-router"></div>
+          <div class="field"><label for="customProvApi">API Format</label>
+            <select id="customProvApi">
+              <option value="openai-compatible">openai-compatible</option>
+              <option value="openai">openai</option>
+              <option value="openai-responses">openai-responses</option>
+              <option value="anthropic">anthropic</option>
+              <option value="kiro">kiro</option>
+            </select>
+          </div>
+          <div class="field"><label for="customProvUrl">Base URL</label><input id="customProvUrl" type="text" placeholder="http://127.0.0.1:8317/v1"></div>
+          <div class="field"><label for="customProvKey" data-i18n="provider.api_key">API Key (optional, stored encrypted)</label><input id="customProvKey" type="password" autocomplete="off" placeholder="sk-... (stored encrypted)"></div>
+          <div class="field"><label for="customProvModel">Initial Model ID (optional)</label><input id="customProvModel" type="text" placeholder="auto-fetched from /models"></div>
+          <div class="field"><label for="customProvEnv">API Key Env (advanced: OS env var)</label><input id="customProvEnv" type="text" placeholder="MY_PROXY_KEY (var name only)"></div>
+        </div>
+        <div class="toggle-row" style="margin-top:8px;">
+          <span class="toggle-label" data-i18n="provider.auto_fetch">Auto-fetch /models when Initial Model is empty</span>
+          <label class="switch"><input id="customProvAutoFetch" type="checkbox" checked><span class="switch-track"></span></label>
+        </div>
+        <div style="margin-top:8px;display:flex;justify-content:flex-end;">
+          <button type="button" class="btn btn-primary btn-sm" id="addCustomProvBtn" data-i18n="provider.save_btn">Save Provider</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="ch">
+          <span class="ch-title"><span data-i18n="account.title">Accounts &amp; Multi-Account Pool</span> <span class="badge b-gray" id="acct-pool-badge">0 active</span></span>
+          <button type="button" class="btn btn-sm" id="resetCooldownsBtn" data-i18n="account.reset_cooldowns">Reset cooldowns</button>
+        </div>
+        <div id="accountsList" class="list-rows"></div>
+        <details class="disclosure">
+          <summary data-i18n="account.pool_options">Pool strategy, add account &amp; OAuth PKCE</summary>
+          <div class="disclosure-body">
+            <div class="grid-2">
+              <div class="field"><label for="acctStrategy">Selection Strategy</label>
+                <select id="acctStrategy"><option value="fill-first">fill-first (priority)</option><option value="round-robin">round-robin</option></select>
+              </div>
+              <div class="field"><label for="acctCooldown">429 Cooldown (seconds)</label><input id="acctCooldown" type="number" min="1" value="60"></div>
+              <div class="field"><label for="acctSticky">Sticky Window (seconds)</label><input id="acctSticky" type="number" min="0" value="0"></div>
+              <div class="field" style="justify-content:flex-end;"><button type="button" class="btn btn-sm" id="saveAcctStrategyBtn">Save Strategy</button></div>
+            </div>
+            <div class="divider"></div>
+            <div class="grid-2">
+              <div class="field"><label for="acctId">Account ID</label><input id="acctId" type="text" placeholder="acct-1"></div>
+              <div class="field"><label for="acctProvider">Provider ID</label><input id="acctProvider" type="text" placeholder="openai"></div>
+              <div class="field"><label for="acctEmail">Label / Email</label><input id="acctEmail" type="text" placeholder="user@example.com"></div>
+              <div class="field"><label for="acctPlan">Plan</label><input id="acctPlan" type="text" placeholder="pro / plus / free"></div>
+              <div class="field"><label for="acctAccessToken">Access Token (encrypted)</label><input id="acctAccessToken" type="password" autocomplete="off"></div>
+              <div class="field"><label for="acctRefreshToken">Refresh Token (optional)</label><input id="acctRefreshToken" type="password" autocomplete="off"></div>
+              <div class="field"><label for="acctPriority">Priority</label><input id="acctPriority" type="number" value="10"></div>
+              <div class="field"><label for="acctTokenEnv">Token Env Var (optional)</label><input id="acctTokenEnv" type="text" placeholder="OPTIONAL_ENV_VAR"></div>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-primary btn-sm" id="addAcctBtn">Save Account</button>
+              <input id="oauthProfileInput" type="text" placeholder="OAuth profile name" style="max-width:170px;">
+              <button type="button" class="btn btn-sm" id="startOAuthBtn">OAuth PKCE URL</button>
+              <span id="oauthOutput" class="mut"></span>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div id="configuredProvidersList" class="grid-1"></div>
+    </section>
+
+    <!-- TAB 4: MORE -->
+    <section class="panel" id="panel-more" role="tabpanel" aria-labelledby="tabbtn-more">
+      <nav class="subnav" id="more-tabs" role="tablist" aria-label="More views">
+        <button type="button" role="tab" id="subbtn-activity" class="subtab active" data-sub="activity" aria-selected="true"><span data-i18n="nav.activity">Activity</span> <span class="tab-count" id="cnt-reqs"></span></button>
+        <button type="button" role="tab" id="subbtn-routing" class="subtab" data-sub="routing" aria-selected="false" tabindex="-1" data-i18n="nav.routing">Routing</button>
+        <button type="button" role="tab" id="subbtn-integration" class="subtab" data-sub="integration" aria-selected="false" tabindex="-1" data-i18n="nav.integration">Integration</button>
+      </nav>
+
+      <!-- SUBVIEW 1: ACTIVITY -->
+      <div class="subview active" id="sub-activity" role="tabpanel" aria-labelledby="subbtn-activity">
+        <div class="toolbar">
+          <div class="segmented" id="feed-qf">
+            <button type="button" class="seg-btn active" data-q="" data-i18n="activity.all">All</button>
+            <button type="button" class="seg-btn" data-q="err" data-i18n="activity.errors">Errors</button>
+            <button type="button" class="seg-btn" data-q="stream" data-i18n="activity.stream">Stream</button>
+          </div>
+          <label class="search" style="max-width:240px;">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/></svg>
+            <input type="search" id="feed-search" placeholder="Filter endpoint, model, status..." autocomplete="off">
+          </label>
+        </div>
+        <div class="card" style="padding:4px 14px;">
+          <div class="list-rows" id="activityTable"></div>
+        </div>
+      </div>
+
+      <!-- SUBVIEW 2: ROUTING -->
+      <div class="subview" id="sub-routing" role="tabpanel" aria-labelledby="subbtn-routing">
+        <div class="pipe-strip">
+          <span class="pipe-node">Direct lookup</span><span>›</span>
+          <span class="pipe-node">Slot aliases</span><span>›</span>
+          <span class="pipe-node">Account pool</span><span>›</span>
+          <span class="pipe-node">Fallback</span>
+        </div>
+
+        <div class="card">
+          <div class="ch"><span class="ch-title" data-i18n="routing.title">Smart routing &amp; Antigravity slots</span></div>
+          <div class="grid-2">
+            <div class="field"><label for="rtDefaultModel">Default model</label><input id="rtDefaultModel" type="text"></div>
+            <div class="field"><label for="rtFallbackOrder">Fallback order (comma-separated)</label><input id="rtFallbackOrder" type="text" placeholder="model-a, model-b"></div>
+            <div class="field"><label for="agyOrch">Orchestrator slot</label><input id="agyOrch" type="text" placeholder="e.g. sona-hermes-model"></div>
+            <div class="field"><label for="agyExec">Executor slot</label><input id="agyExec" type="text" placeholder="e.g. sona-hermes-model"></div>
+            <div class="field"><label for="agySwarm">Swarm slot</label><input id="agySwarm" type="text" placeholder="e.g. deepseek-chat"></div>
+          </div>
+          <div class="divider"></div>
+          <div class="toggle-row">
+            <div><div class="toggle-label" data-i18n="routing.fallback">Automatic fallback on 429 / 5xx</div></div>
+            <label class="switch"><input id="rtFallback" type="checkbox"><span class="switch-track"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label" data-i18n="routing.role_meta">Inject Cloud Code role metadata</div></div>
+            <label class="switch"><input id="agyRoleMap" type="checkbox"><span class="switch-track"></span></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="ch"><span class="ch-title" data-i18n="routing.guardrails">Guardrails</span></div>
+          <div class="grid-2">
+            <div class="field"><label for="grRpm">Max requests / min</label><input id="grRpm" type="number" min="0"></div>
+            <div class="field"><label for="grConcurrent">Max concurrent</label><input id="grConcurrent" type="number" min="1"></div>
+            <div class="field"><label for="grRetries">Retries (0–5)</label><input id="grRetries" type="number" min="0" max="5"></div>
+          </div>
+          <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+            <button type="button" class="btn btn-primary btn-sm" id="saveRoutingBtn" data-i18n="common.save_apply">Save &amp; Apply</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBVIEW 3: INTEGRATION -->
+      <div class="subview" id="sub-integration" role="tabpanel" aria-labelledby="subbtn-integration">
+        <div class="card">
+          <div class="ch"><span class="ch-title" data-i18n="integration.title">Antigravity integration</span></div>
+          <div id="sync-status-box" class="mut" style="margin-bottom:10px;">Checking targets...</div>
+          <div class="grid-1">
+            <div class="field"><label for="syncTarget" data-i18n="integration.target">Sync target</label>
+              <select id="syncTarget">
+                <option value="all" selected>all (CLI + Hub + App + IDE + WinEnv)</option>
+                <option value="app">app (Antigravity Desktop App)</option>
+                <option value="ide">ide (Antigravity IDE)</option>
+                <option value="cli">cli (agy CLI)</option>
+                <option value="hub">hub (agent hub)</option>
+                <option value="gateway">gateway (~/.gemini/config/config.json)</option>
+              </select>
+            </div>
+          </div>
+          <div class="divider"></div>
+          <div class="toggle-row">
+            <div><div class="toggle-label" data-i18n="integration.unlock_orch">Unlock Orchestrator mode (inject gemini-pro-orchestrator)</div></div>
+            <label class="switch"><input id="agyUnlockOrch" type="checkbox"><span class="switch-track"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label" data-i18n="integration.gateway_mode">Gateway Mode (BYOM-only ~/.gemini/config/config.json — hides native Google models)</div></div>
+            <label class="switch"><input id="agyGatewayMode" type="checkbox"><span class="switch-track"></span></label>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+            <button type="button" class="btn btn-sm" id="syncDryBtn" data-i18n="integration.preview">Preview Dry-Run</button>
+            <button type="button" class="btn btn-primary btn-sm" id="syncApplyBtn" data-i18n="integration.apply">Apply integration</button>
+            <button type="button" class="btn btn-danger btn-sm" id="syncRemoveBtn" data-i18n="integration.remove">Remove integration</button>
+            <button type="button" class="btn btn-sm" id="saveSlotsBtn" data-i18n="integration.save_modes">Save modes</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="ch">
+            <span class="ch-title" data-i18n="integration.snippet">Generated settings.json snippet</span>
+            <button type="button" class="btn btn-sm" id="btn-copy-snippet" data-i18n="common.copy">Copy</button>
+          </div>
+          <pre id="agy-snippet-pre">{}</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ADVANCED -->
+    <section class="panel" id="panel-advanced" role="tabpanel" aria-labelledby="tabbtn-advanced">
+      <div class="card">
+        <div class="ch"><span class="ch-title" data-i18n="transfer.title">Redacted configuration transfer</span></div>
+        <div class="mut" style="margin-bottom:8px;" data-i18n="transfer.desc">Credential values are cleared in exports. Existing encrypted secrets are preserved on matching providers.</div>
+        <div class="grid-2">
+          <div class="field"><label for="transfer-format">Export format</label><select id="transfer-format"><option value="json">JSON</option><option value="base64">Base64</option></select></div>
+          <div class="field"><label for="transfer-mode">Import mode</label><select id="transfer-mode"><option value="merge">Merge</option><option value="replace">Replace</option></select></div>
+        </div>
+        <div class="field" style="margin-top:8px;"><label for="transfer-data">Configuration data</label><textarea id="transfer-data" rows="6" placeholder="Paste exported JSON or Base64 here..."></textarea></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <button type="button" class="btn btn-sm" id="btn-export-config" data-i18n="transfer.export">Export</button>
+          <button type="button" class="btn btn-sm" id="btn-copy-transfer" data-i18n="common.copy">Copy</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-import-config" data-i18n="transfer.import">Import &amp; Apply</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="ch">
+          <span class="ch-title"><span data-i18n="update.title">Version &amp; system</span> <span class="badge b-gray" id="update-version-badge">v—</span></span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a class="btn btn-sm hidden" id="update-release-link" href="#" target="_blank" rel="noopener noreferrer" data-i18n="update.notes">Release notes</a>
+            <button type="button" class="btn btn-sm" id="checkUpdateBtn" data-i18n="update.check">Check now</button>
+            <button type="button" class="btn btn-sm" id="reloadBtn" data-i18n="update.reload">Hot Reload Config</button>
+            <button type="button" class="btn btn-sm" id="pluginStatusBtn" data-i18n="update.plugin">Plugin Status</button>
+          </div>
+        </div>
+        <div class="mut" id="update-status-line">Installed version: —</div>
+        <details class="disclosure">
+          <summary data-i18n="advanced.token_diag">Admin token &amp; raw diagnostic output</summary>
+          <div class="disclosure-body">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+              <input id="tokenInput" type="password" placeholder="Optional admin token" autocomplete="off" style="max-width:220px;">
+              <button id="saveTokenBtn" type="button" class="btn btn-sm">Save Token</button>
+              <button id="clearTokenBtn" type="button" class="btn btn-sm">Clear</button>
+            </div>
+            <pre id="out">Ready.</pre>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
+
+<div class="confirm-backdrop hidden" id="confirm-backdrop">
+  <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-msg">
+    <div class="confirm-title" id="confirm-title">Confirm action</div>
+    <div class="confirm-msg" id="confirm-msg"></div>
+    <div class="confirm-actions">
+      <button type="button" class="btn btn-sm" id="confirm-cancel">Cancel</button>
+      <button type="button" class="btn btn-sm btn-danger" id="confirm-ok">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script src="/studio/assets/app.js"></script>
+</body>
+</html>

@@ -3,16 +3,22 @@ package protocol
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
+type ResponsesReasoning struct {
+	Effort string `json:"effort,omitempty"`
+}
+
 type ResponsesRequest struct {
-	Model           string          `json:"model"`
-	Input           json.RawMessage `json:"input"`
-	Instructions    string          `json:"instructions,omitempty"`
-	MaxOutputTokens int             `json:"max_output_tokens,omitempty"`
-	Temperature     *float64        `json:"temperature,omitempty"`
-	Stream          bool            `json:"stream,omitempty"`
-	Tools           []any           `json:"tools,omitempty"`
+	Model           string              `json:"model"`
+	Input           json.RawMessage     `json:"input"`
+	Instructions    string              `json:"instructions,omitempty"`
+	MaxOutputTokens int                 `json:"max_output_tokens,omitempty"`
+	Temperature     *float64            `json:"temperature,omitempty"`
+	Reasoning       *ResponsesReasoning `json:"reasoning,omitempty"`
+	Stream          bool                `json:"stream,omitempty"`
+	Tools           []any               `json:"tools,omitempty"`
 }
 
 type ResponsesResponse struct {
@@ -29,6 +35,7 @@ type ResponsesItem struct {
 	Role      string             `json:"role,omitempty"`
 	Status    string             `json:"status,omitempty"`
 	Content   []ResponsesContent `json:"content,omitempty"`
+	Summary   []ResponsesContent `json:"summary,omitempty"`
 	ID        string             `json:"id,omitempty"`
 	CallID    string             `json:"call_id,omitempty"`
 	Name      string             `json:"name,omitempty"`
@@ -38,12 +45,19 @@ type ResponsesItem struct {
 type ResponsesContent struct {
 	Type        string `json:"type"`
 	Text        string `json:"text,omitempty"`
+	Refusal     string `json:"refusal,omitempty"`
 	Annotations []any  `json:"annotations,omitempty"`
 }
+type ResponsesUsageDetails struct {
+	CachedTokens    int `json:"cached_tokens,omitempty"`
+	ReasoningTokens int `json:"reasoning_tokens,omitempty"`
+}
 type ResponsesUsage struct {
-	InputTokens  int `json:"input_tokens"`
-	OutputTokens int `json:"output_tokens"`
-	TotalTokens  int `json:"total_tokens"`
+	InputTokens         int                   `json:"input_tokens"`
+	OutputTokens        int                   `json:"output_tokens"`
+	TotalTokens         int                   `json:"total_tokens"`
+	InputTokensDetails  ResponsesUsageDetails `json:"input_tokens_details,omitempty"`
+	OutputTokensDetails ResponsesUsageDetails `json:"output_tokens_details,omitempty"`
 }
 type ResponsesAPIError struct {
 	Type    string `json:"type"`
@@ -55,30 +69,80 @@ func FromResponses(data ResponsesResponse) (ChatResponse, error) {
 	if data.Error != nil {
 		return ChatResponse{}, &ProviderError{Code: data.Error.Code, Message: data.Error.Message}
 	}
-	r := ChatResponse{ID: data.ID, Model: data.Model, Usage: Usage{InputTokens: data.Usage.InputTokens, OutputTokens: data.Usage.OutputTokens, TotalTokens: data.Usage.TotalTokens}}
+	r := ChatResponse{
+		ID:    data.ID,
+		Model: data.Model,
+		Usage: Usage{
+			InputTokens:     data.Usage.InputTokens,
+			OutputTokens:    data.Usage.OutputTokens,
+			TotalTokens:     data.Usage.TotalTokens,
+			CachedTokens:    data.Usage.InputTokensDetails.CachedTokens,
+			ReasoningTokens: data.Usage.OutputTokensDetails.ReasoningTokens,
+		},
+	}
+	var pendingThinking []ContentPart
 	for _, item := range data.Output {
 		switch item.Type {
+		case "reasoning":
+			for _, s := range item.Summary {
+				if s.Text != "" {
+					pendingThinking = append(pendingThinking, ContentPart{Type: "thinking", Text: s.Text})
+				}
+			}
+			for _, c := range item.Content {
+				if c.Text != "" {
+					pendingThinking = append(pendingThinking, ContentPart{Type: "thinking", Text: c.Text})
+				}
+			}
 		case "message":
 			choice := Choice{Index: len(r.Choices), Message: Message{Role: item.Role}}
 			if choice.Message.Role == "" {
 				choice.Message.Role = "assistant"
 			}
+			if len(pendingThinking) > 0 {
+				choice.Message.Content = append(choice.Message.Content, pendingThinking...)
+				pendingThinking = nil
+			}
 			for _, c := range item.Content {
-				if c.Type == "output_text" || c.Type == "text" {
+				switch c.Type {
+				case "output_text", "text":
 					choice.Message.Content = append(choice.Message.Content, ContentPart{Type: "text", Text: c.Text})
+					for _, rawAnn := range c.Annotations {
+						if ann, ok := rawAnn.(map[string]any); ok {
+							title, _ := ann["title"].(string)
+							u, _ := ann["url"].(string)
+							txt, _ := ann["text"].(string)
+							if u != "" || title != "" {
+								choice.Citations = append(choice.Citations, Citation{Title: title, URL: u, Text: txt})
+							}
+						}
+					}
+				case "refusal":
+					if c.Refusal != "" {
+						choice.Refusal = c.Refusal
+					} else if c.Text != "" {
+						choice.Refusal = c.Text
+					}
 				}
 			}
-			if len(choice.Message.Content) > 0 {
+			if len(choice.Message.Content) > 0 || choice.Refusal != "" {
 				r.Choices = append(r.Choices, choice)
 			}
 		case "function_call":
 			choice := Choice{Index: len(r.Choices), Message: Message{Role: "assistant"}}
+			if len(pendingThinking) > 0 {
+				choice.Message.Content = append(choice.Message.Content, pendingThinking...)
+				pendingThinking = nil
+			}
 			call := ToolCall{ID: item.CallID, Type: "function"}
 			call.Function.Name = item.Name
 			call.Function.Arguments = item.Arguments
 			choice.Message.ToolCalls = []ToolCall{call}
 			r.Choices = append(r.Choices, choice)
 		}
+	}
+	if len(r.Choices) == 0 && len(pendingThinking) > 0 {
+		r.Choices = append(r.Choices, Choice{Index: 0, Message: Message{Role: "assistant", Content: pendingThinking}})
 	}
 	if len(r.Choices) == 0 {
 		return r, fmt.Errorf("Responses API returned no output choices")
@@ -88,6 +152,9 @@ func FromResponses(data ResponsesResponse) (ChatResponse, error) {
 
 func FromResponsesRequest(in ResponsesRequest) (ChatRequest, error) {
 	r := ChatRequest{Model: in.Model, MaxTokens: in.MaxOutputTokens, Temperature: in.Temperature, Stream: in.Stream}
+	if in.Reasoning != nil && in.Reasoning.Effort != "" {
+		r.ReasoningEffort = ClampReasoningEffort("openai-responses", in.Reasoning.Effort)
+	}
 	if in.Instructions != "" {
 		r.Messages = append(r.Messages, Message{Role: "system", Content: []ContentPart{{Type: "text", Text: in.Instructions}}})
 	}
@@ -114,15 +181,44 @@ func FromResponsesRequest(in ResponsesRequest) (ChatRequest, error) {
 }
 
 func ToResponsesResponse(r ChatResponse) ResponsesResponse {
-	out := ResponsesResponse{ID: r.ID, Object: "response", Model: r.Model, Usage: ResponsesUsage{InputTokens: r.Usage.InputTokens, OutputTokens: r.Usage.OutputTokens, TotalTokens: r.Usage.TotalTokens}}
+	out := ResponsesResponse{
+		ID:     r.ID,
+		Object: "response",
+		Model:  r.Model,
+		Usage: ResponsesUsage{
+			InputTokens:         r.Usage.InputTokens,
+			OutputTokens:        r.Usage.OutputTokens,
+			TotalTokens:         r.Usage.TotalTokens,
+			InputTokensDetails:  ResponsesUsageDetails{CachedTokens: r.Usage.CachedTokens},
+			OutputTokensDetails: ResponsesUsageDetails{ReasoningTokens: r.Usage.ReasoningTokens},
+		},
+	}
 	for _, choice := range r.Choices {
+		var reasoningSummary []ResponsesContent
 		item := ResponsesItem{Type: "message", Role: choice.Message.Role, Status: "completed"}
 		for _, p := range choice.Message.Content {
-			if p.Type == "text" {
-				item.Content = append(item.Content, ResponsesContent{Type: "output_text", Text: p.Text})
+			switch p.Type {
+			case "thinking":
+				if p.Text != "" {
+					reasoningSummary = append(reasoningSummary, ResponsesContent{Type: "summary_text", Text: p.Text})
+				}
+			case "text":
+				rc := ResponsesContent{Type: "output_text", Text: p.Text}
+				for _, cit := range choice.Citations {
+					rc.Annotations = append(rc.Annotations, map[string]any{"type": "url_citation", "title": cit.Title, "url": cit.URL, "text": cit.Text})
+				}
+				item.Content = append(item.Content, rc)
 			}
 		}
-		out.Output = append(out.Output, item)
+		if len(reasoningSummary) > 0 {
+			out.Output = append(out.Output, ResponsesItem{Type: "reasoning", Status: "completed", Summary: reasoningSummary})
+		}
+		if strings.TrimSpace(choice.Refusal) != "" {
+			item.Content = append(item.Content, ResponsesContent{Type: "refusal", Refusal: choice.Refusal})
+		}
+		if len(item.Content) > 0 {
+			out.Output = append(out.Output, item)
+		}
 		for _, call := range choice.Message.ToolCalls {
 			out.Output = append(out.Output, ResponsesItem{Type: "function_call", CallID: call.ID, Name: call.Function.Name, Arguments: call.Function.Arguments, Status: "completed"})
 		}
@@ -131,8 +227,11 @@ func ToResponsesResponse(r ChatResponse) ResponsesResponse {
 }
 
 func ToResponsesRequest(r ChatRequest) ResponsesRequest {
-	input, _ := json.Marshal(r.Messages)
+	input, _ := json.Marshal(RepairMessages(r.Messages))
 	out := ResponsesRequest{Model: r.Model, Input: input, MaxOutputTokens: r.MaxTokens, Temperature: r.Temperature, Stream: r.Stream}
+	if eff := ClampReasoningEffort("openai-responses", r.ReasoningEffort); eff != "" {
+		out.Reasoning = &ResponsesReasoning{Effort: eff}
+	}
 	if len(r.Tools) > 0 {
 		out.Tools = make([]any, len(r.Tools))
 		for i, t := range r.Tools {

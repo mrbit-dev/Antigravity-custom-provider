@@ -3,6 +3,7 @@ package server
 import (
 	"bufio"
 	"net/http"
+	"time"
 
 	"arg-luna/internal/protocol"
 )
@@ -10,8 +11,21 @@ import (
 // streamResponses emits the public Responses API event names while consuming
 // the provider-neutral stream. Unknown provider-neutral events are ignored.
 func (s *Server) streamResponses(w http.ResponseWriter, r *http.Request, req protocol.ChatRequest) {
-	st, err := s.router.Stream(r.Context(), req)
+	_, rt := s.current()
+	start := time.Now()
+	model := rt.ResolveModel(req.Model)
+	provID := rt.ProviderFor(model)
+	status := http.StatusOK
+	var usage protocol.Usage
+	var streamErr error
+	defer func() {
+		s.recordTelemetry(w, "responses", true, model, provID, status, start, usage, streamErr)
+	}()
+
+	st, err := rt.Stream(r.Context(), req)
 	if err != nil {
+		status = errorStatus(err)
+		streamErr = err
 		s.writeError(w, err)
 		return
 	}
@@ -31,6 +45,8 @@ func (s *Server) streamResponses(w http.ResponseWriter, r *http.Request, req pro
 		ev, recvErr := st.Recv()
 		if recvErr != nil {
 			if !finished && !streamEnded(r.Context(), recvErr) {
+				status = errorStatus(recvErr)
+				streamErr = recvErr
 				_ = write("error", streamError(recvErr))
 			}
 			return
@@ -48,9 +64,11 @@ func (s *Server) streamResponses(w http.ResponseWriter, r *http.Request, req pro
 			if ev.ToolCall != nil && !write("response.function_call_arguments.delta", map[string]any{"type": "response.function_call_arguments.delta", "delta": ev.ToolCall.Function.Arguments, "item": map[string]any{"type": "function_call", "call_id": ev.ToolCall.ID, "name": ev.ToolCall.Function.Name}}) {
 				return
 			}
-		case protocol.EventUsage, protocol.EventStart:
-			// Usage and start metadata are represented by the terminal response
-			// envelope in this provider-neutral adapter.
+		case protocol.EventUsage:
+			if ev.Usage != nil {
+				usage = *ev.Usage
+			}
+		case protocol.EventStart:
 			continue
 		case protocol.EventDone:
 			if finished {
@@ -62,6 +80,8 @@ func (s *Server) streamResponses(w http.ResponseWriter, r *http.Request, req pro
 		case protocol.EventError:
 			if !finished {
 				finished = true
+				status = errorStatus(ev.Error)
+				streamErr = ev.Error
 				_ = write("error", streamError(ev.Error))
 			}
 			return

@@ -32,7 +32,7 @@ func hasJSONCComments(raw []byte) bool {
 	return false
 }
 
-func renderSettings(raw []byte, root map[string]any, models []any) ([]byte, error) {
+func renderSettings(raw []byte, root map[string]any, models any) ([]byte, error) {
 	if !hasJSONCComments(raw) {
 		out, err := json.MarshalIndent(root, "", "  ")
 		if err != nil {
@@ -40,9 +40,16 @@ func renderSettings(raw []byte, root map[string]any, models []any) ([]byte, erro
 		}
 		return append(out, '\n'), nil
 	}
-	start, end, err := locateJSONCValue(raw, "customModels")
+	start, end, openChar, err := locateJSONCValue(raw, "customModels")
 	if err != nil {
 		return nil, err
+	}
+	if models == nil {
+		if openChar == '{' {
+			models = map[string]any{}
+		} else {
+			models = []any{}
+		}
 	}
 	encoded, err := json.MarshalIndent(models, "", "  ")
 	if err != nil {
@@ -51,12 +58,12 @@ func renderSettings(raw []byte, root map[string]any, models []any) ([]byte, erro
 	return append(append(append([]byte{}, raw[:start]...), encoded...), raw[end:]...), nil
 }
 
-func locateJSONCValue(raw []byte, key string) (int, int, error) {
+func locateJSONCValue(raw []byte, key string) (int, int, byte, error) {
 	needle := []byte(`"` + key + `"`)
 	for offset := 0; ; {
 		i := bytes.Index(raw[offset:], needle)
 		if i < 0 {
-			return 0, 0, fmt.Errorf("cannot safely preserve JSONC: key %q not found", key)
+			return 0, 0, 0, fmt.Errorf("cannot safely preserve JSONC: key %q not found", key)
 		}
 		i += offset
 		colon := i + len(needle)
@@ -71,15 +78,20 @@ func locateJSONCValue(raw []byte, key string) (int, int, error) {
 		for value < len(raw) && strings.ContainsRune(" \t\r\n", rune(raw[value])) {
 			value++
 		}
-		if value >= len(raw) || raw[value] != '[' {
+		if value >= len(raw) || (raw[value] != '[' && raw[value] != '{') {
 			offset = i + len(needle)
 			continue
 		}
-		end, err := balancedJSONRange(raw, value, '[', ']')
-		if err != nil {
-			return 0, 0, err
+		openChar := raw[value]
+		closeChar := byte(']')
+		if openChar == '{' {
+			closeChar = '}'
 		}
-		return value, end, nil
+		end, err := balancedJSONRange(raw, value, openChar, closeChar)
+		if err != nil {
+			return 0, 0, 0, err
+		}
+		return value, end, openChar, nil
 	}
 }
 

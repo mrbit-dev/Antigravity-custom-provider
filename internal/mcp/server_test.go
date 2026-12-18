@@ -13,8 +13,31 @@ func TestServeListsReadOnlyTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "arg_luna_status") || !strings.Contains(out.String(), "arg_luna_routes") {
-		t.Fatalf("unexpected %s", out.String())
+	s := out.String()
+	for _, tool := range []string{"arg_luna_status", "arg_luna_stats", "arg_luna_routes", "byom_status", "byom_stats", "byom_routes"} {
+		if !strings.Contains(s, tool) {
+			t.Fatalf("missing tool %q in %s", tool, s)
+		}
+	}
+}
+
+func TestServeSupportsByomAliases(t *testing.T) {
+	cfg := config.Default()
+	cfg.Providers = []config.ProviderConfig{
+		{ID: "ollama", API: "openai", BaseURL: "http://127.0.0.1:11434/v1", Enabled: true, Models: []config.ModelConfig{{ID: "llama3.2", Enabled: true}}},
+	}
+	var out bytes.Buffer
+	in := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"byom_status"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"byom_stats"}}`,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"byom_routes"}}`,
+	}, "\n") + "\n"
+	if err := Serve(strings.NewReader(in), &out, cfg); err != nil {
+		t.Fatal(err)
+	}
+	s := out.String()
+	if !strings.Contains(s, "service=arg-luna") || !strings.Contains(s, "enabled=1") || !strings.Contains(s, "ollama/llama3.2") {
+		t.Fatalf("unexpected alias output: %s", s)
 	}
 }
 func TestServeRejectsInvalidJSONRPC(t *testing.T) {

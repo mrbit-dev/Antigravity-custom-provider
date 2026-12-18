@@ -17,6 +17,7 @@ import (
 type HTTPProvider struct {
 	id, baseURL, apiKey, api string
 	client                   *http.Client
+	auth                     *AuthHook
 }
 
 func NewHTTP(id, baseURL, apiKey, api string, timeoutSec int) *HTTPProvider {
@@ -66,19 +67,21 @@ func (p *HTTPProvider) Complete(ctx context.Context, req protocol.ChatRequest) (
 	}
 	hreq.Header.Set("Content-Type", "application/json")
 	hreq.Header.Set("Accept", "application/json")
+	accountID, key := p.auth.resolveKey(ctx, p.id, p.apiKey)
 	if p.api == "anthropic" {
-		if p.apiKey != "" {
-			hreq.Header.Set("x-api-key", p.apiKey)
+		if key != "" {
+			hreq.Header.Set("x-api-key", key)
 		}
 		hreq.Header.Set("anthropic-version", "2023-06-01")
-	} else if p.apiKey != "" {
-		hreq.Header.Set("Authorization", "Bearer "+p.apiKey)
+	} else if key != "" {
+		hreq.Header.Set("Authorization", "Bearer "+key)
 	}
 	resp, err := p.client.Do(hreq)
 	if err != nil {
 		return protocol.ChatResponse{}, err
 	}
 	defer resp.Body.Close()
+	p.auth.observeResponse(accountID, resp)
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if err != nil {
 		return protocol.ChatResponse{}, err

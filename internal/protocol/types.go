@@ -61,15 +61,24 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 }
 
 type ContentPart struct {
-	Type      string         `json:"type"`
-	Text      string         `json:"text,omitempty"`
-	MimeType  string         `json:"mime_type,omitempty"`
-	Data      string         `json:"data,omitempty"`
-	Source    map[string]any `json:"source,omitempty"`
-	ToolUseID string         `json:"tool_use_id,omitempty"`
-	Name      string         `json:"name,omitempty"`
-	Input     map[string]any `json:"input,omitempty"`
-	Content   any            `json:"content,omitempty"`
+	Type             string         `json:"type"`
+	Text             string         `json:"text,omitempty"`
+	MimeType         string         `json:"mime_type,omitempty"`
+	Data             string         `json:"data,omitempty"`
+	FileURI          string         `json:"file_uri,omitempty"`
+	Source           map[string]any `json:"source,omitempty"`
+	ToolUseID        string         `json:"tool_use_id,omitempty"`
+	Name             string         `json:"name,omitempty"`
+	Input            map[string]any `json:"input,omitempty"`
+	Content          any            `json:"content,omitempty"`
+	ThoughtSignature string         `json:"thought_signature,omitempty"`
+	CacheControl     map[string]any `json:"cache_control,omitempty"`
+}
+
+type Citation struct {
+	Title string `json:"title,omitempty"`
+	URL   string `json:"url,omitempty"`
+	Text  string `json:"text,omitempty"`
 }
 
 type Tool struct {
@@ -84,6 +93,7 @@ type FunctionSchema struct {
 }
 
 type ToolCall struct {
+	Index    *int   `json:"index,omitempty"`
 	ID       string `json:"id"`
 	Type     string `json:"type"`
 	Function struct {
@@ -101,15 +111,20 @@ type ChatResponse struct {
 }
 
 type Choice struct {
-	Index        int     `json:"index"`
-	Message      Message `json:"message"`
-	FinishReason string  `json:"finish_reason,omitempty"`
+	Index        int        `json:"index"`
+	Message      Message    `json:"message"`
+	FinishReason string     `json:"finish_reason,omitempty"`
+	Refusal      string     `json:"refusal,omitempty"`
+	Citations    []Citation `json:"citations,omitempty"`
 }
 
 type Usage struct {
-	InputTokens  int `json:"prompt_tokens,omitempty"`
-	OutputTokens int `json:"completion_tokens,omitempty"`
-	TotalTokens  int `json:"total_tokens,omitempty"`
+	InputTokens         int `json:"prompt_tokens,omitempty"`
+	OutputTokens        int `json:"completion_tokens,omitempty"`
+	TotalTokens         int `json:"total_tokens,omitempty"`
+	CachedTokens        int `json:"cached_tokens,omitempty"`
+	CacheCreationTokens int `json:"cache_creation_tokens,omitempty"`
+	ReasoningTokens     int `json:"reasoning_tokens,omitempty"`
 }
 
 type ProviderError struct {

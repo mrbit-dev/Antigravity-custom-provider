@@ -1,585 +1,263 @@
-# Arg-Luna
+<h1 align="center">ARG-LUNA</h1>
 
-Arg-Luna is an independent, local-first LLM gateway for connecting custom models to Antigravity-compatible Gemini settings. It runs on `127.0.0.1:24180`, translates supported Gemini/OpenAI/Anthropic requests, routes them to configured local or HTTPS providers, and synchronizes Arg-Luna model entries into an Antigravity settings file.
+<p align="center">
+  <strong>Bring your own model to Google Antigravity — pure Go standard library.</strong><br />
+  Connect <strong>OpenAI-compatible</strong>, <strong>OpenAI Responses</strong>, <strong>Anthropic</strong>, <strong>Kiro</strong>, custom proxies, <strong>Ollama</strong>, <strong>LM Studio</strong>, <strong>vLLM</strong>, and <strong>llama.cpp</strong> into <strong>Google Antigravity</strong>'s model picker, Orchestrator, Executor, and <code>/swarm</code> — across App, IDE, and CLI.
+</p>
 
-> Arg-Luna is not a universal replacement for every proprietary Antigravity, Cloud Code, OAuth, entitlement, or IDE behavior. Supported and partial surfaces are listed in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+<p align="center">
+  <a href="https://github.com/mrbit-dev/Antigravity-custom-provider/actions/workflows/ci.yml"><img src="https://github.com/mrbit-dev/Antigravity-custom-provider/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/mrbit-dev/Antigravity-custom-provider/releases/latest"><img src="https://img.shields.io/github/v/release/mrbit-dev/Antigravity-custom-provider?sort=semver" alt="Latest release" /></a>
+  <a href="go.mod"><img src="https://img.shields.io/github/go-mod/go-version/mrbit-dev/Antigravity-custom-provider?logo=go" alt="Go version" /></a>
+  <img src="https://img.shields.io/badge/stdlib-100%25%20pure%20Go-00ADD8.svg" alt="Pure Go stdlib" />
+  <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg" alt="Platforms: Linux, macOS, Windows" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+</p>
+
+<p align="center">
+  <strong>English</strong> ·
+  <a href="README.vi.md">Tiếng Việt</a> ·
+  <a href="docs/COMPATIBILITY.md">Compatibility Matrix</a> ·
+  <a href="docs/PROVENANCE.md">Provenance</a>
+</p>
+
+<p align="center">
+  <a href="#install-in-one-command">Install</a> ·
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#why-arg-luna">Why</a> ·
+  <a href="#unlock-orchestrator-and-swarm">Orchestrator &amp; /swarm</a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="#common-questions">FAQ</a> ·
+  <a href="#account-safety-and-antigravity-terms">Security</a> ·
+  <a href="#license--provenance">License</a>
+</p>
 
 ---
 
-## English
+## Install in one command
 
-### What Arg-Luna provides
+**Build from source** (recommended from a checked-out repo, Go 1.22+ — no external Go modules required):
 
-- A loopback gateway at `http://127.0.0.1:24180`.
-- Gemini `generateContent`, `streamGenerateContent`, and local `countTokens` estimation.
-- OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, and configured Kiro event-stream adapters.
-- Model aliases, fallback routing, bounded retries, RPM/concurrency limits, and a circuit breaker.
-- Streaming text, thinking/reasoning, tool-call, usage, cancellation, and sanitized provider-error handling where supported.
-- Antigravity custom-model synchronization with dry-run, ownership filtering, backup, atomic write, verification, and rollback.
-- Opt-in HTTPS Cloud Code/catalog compatibility with credential stripping and response bounds.
-- Authenticated admin status, accounts, activity, stats, plugin status, and bounded MCP bridge endpoints.
-- Read-only MCP/plugin surfaces, cross-platform service descriptors, release manifests, checksums, SBOM metadata, and Ed25519 signing primitives.
+- **Windows (PowerShell):**
+  ```powershell
+  .\install.ps1 -Sync
+  ```
+- **Linux / macOS:**
+  ```sh
+  chmod +x ./install.sh && ./install.sh --sync
+  ```
 
-Arg-Luna is designed to run **alongside** Antigravity. Native Antigravity traffic remains owned by Antigravity; custom models synchronized by Arg-Luna point to the local gateway. Arg-Luna does not patch `app.asar`, modify the Antigravity binary, scrape Google/IDE credential databases, or bypass entitlement checks.
+**Prebuilt release installer** (downloads a published GitHub Release for your OS/arch and enforces fail-closed SHA-256 verification against `SHA256SUMS.txt` before installing):
 
-### Compatibility at a glance
+- **Windows (PowerShell):**
+  ```powershell
+  irm https://raw.githubusercontent.com/mrbit-dev/Antigravity-custom-provider/master/get.ps1 | iex
+  ```
+- **Linux / macOS:**
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/mrbit-dev/Antigravity-custom-provider/master/get.sh | sh
+  ```
 
-| Area | Current support |
-| --- | --- |
-| Operating systems | Windows, macOS, Linux source builds |
-| Local runtimes | Ollama, LM Studio, vLLM, llama.cpp, or another OpenAI-compatible server |
-| Remote providers | HTTPS OpenAI-compatible, OpenAI Responses, or Anthropic-compatible endpoints |
-| Antigravity | CLI settings custom-model sync; dry-run first, `--apply` for mutation |
-| Gateway API | Gemini, OpenAI Chat, OpenAI Responses, Anthropic Messages |
-| Credentials | Environment variables, encrypted file storage, Windows DPAPI backend |
-| Services | Descriptor lifecycle plus explicit platform registration adapters |
-| Studio/plugin | Read-only or bounded lifecycle surfaces; not a full proprietary sidecar clone |
+Adds `arg-luna` to your binary directory (`%LOCALAPPDATA%\arg-luna\bin` on Windows, `~/.local/bin` on Linux/macOS), sets up the background startup service, installs the official **Luna Studio** sidecar plugin (`~/.gemini/config/plugins/arg-luna`), and synchronizes Antigravity App, IDE, Hub, and CLI.
 
-See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the complete matrix and known partial features.
+> [!NOTE]
+> Something look wrong after setup? Run `arg-luna doctor` to probe live routes, `arg-luna verify` to inspect every link in the Antigravity picker chain, or open **Luna Studio** at `http://127.0.0.1:24180/studio`.
 
-### Requirements
+## What it does
 
-- Windows 10/11, macOS, or Linux.
-- Go 1.22 or newer when building from source.
-- A local model server such as Ollama, LM Studio, vLLM, or llama.cpp, or an HTTPS provider.
-- Antigravity installed if you want to synchronize custom models into its settings.
+**Arg-Luna is an independent, clean-room local gateway and sidecar plugin for Google Antigravity**, built with **zero third-party Go dependencies** (pure Go 1.22+ standard library).
 
-### Installation from source
+It runs on `127.0.0.1:24180` (with automatic single-port HTTP + loopback TLS/HTTP2 multiplexing for `CLOUD_CODE_URL` / `GOOGLE_GEMINI_BASE_URL` / `AICODE_ENDPOINT_URL`) and connects your custom APIs, proxies, and local LLMs into Antigravity **in Mixed Mode** alongside native Google models:
 
-Arg-Luna currently provides source installers. They build locally and do not download or execute a remote installer script.
+- **Never patches Antigravity binaries** (`Antigravity.app`, `app.asar`, `language_server` remain untouched so official auto-updates and signatures keep working).
+- **Never reads or extracts Google OAuth tokens** — native Gemini/Claude traffic passes straight through to upstream Cloud Code (`daily-cloudcode-pa.googleapis.com` -> `cloudcode-pa.googleapis.com`) with your normal session while Arg-Luna merges your custom models into `fetchAvailableModels` and `orchestrator-model-roles`.
+- **Full tool-calling & Gemini translation**: accepts Antigravity Gemini payloads (`parametersJsonSchema`, `system_instruction`, `toolConfig`, `safetySettings`), normalizes uppercase schema types, pairs multi-turn `functionResponse` turns cleanly, and assembles streamed OpenAI `tool_calls` fragments into complete Gemini `functionCall` parts with valid `thoughtSignature` and `finishReason: "STOP"`.
+- **Official Sidecar Plugin (`Luna Studio`) + MCP bridge**: embedded 5-tab bilingual UI (`EN | VI`, Light/Dark/Auto Antigravity host theme) inside Antigravity Plugins or in a browser at `http://127.0.0.1:24180/studio`, plus `arg-luna mcp` read-only telemetry tools.
 
-#### Windows PowerShell
+## Why Arg-Luna?
 
-Open PowerShell in the repository directory:
+| | |
+|---|---|
+| **Zero-dependency pure Go** | Built exclusively on the Go 1.22+ standard library ([`go.mod`](go.mod) has zero third-party packages). Fast, auditable, small static binaries. |
+| **Safe, checksum-verified installs** | `get.ps1` / `get.sh` enforce fail-closed SHA-256 verification against `SHA256SUMS.txt` and keep your local config during upgrades. |
+| **Survives Antigravity updates** | No patching of `app.asar` or `language_server`: uses documented custom-model settings, environment variables while running, and an official sidecar plugin. |
+| **Google login stays untouched** | Google OAuth tokens are never read, stored, or exported. Custom models run side-by-side in Mixed Mode; optional **Gateway Mode** lets you isolate BYOM-only when desired. |
+| **Many protocols, real pools** | Gemini (`generateContent`, `streamGenerateContent`, `countTokens`), OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, and Kiro event streams — with multi-account rotation, 429 cooldowns, fallback routing, and circuit breakers. |
+| **Unlock Orchestrator & `/swarm`** | Opt-in experiment/role injection (`orchestrator-model-roles` + `gemini-pro-orchestrator`) so custom models can lead Orchestrator, Executor, and `/swarm`. [How to enable](#unlock-orchestrator-and-swarm) |
+| **Encrypted local vault** | API keys/tokens live in Windows DPAPI or AES-GCM encrypted storage (`tokens.dpapi.json` / `0600`), never leaked in redacted exports. |
+
+## Unlock Orchestrator and `/swarm`
+
+By default, custom models appear alongside native models in the picker. If your tier lacks a native Orchestrator slot or you want your own models in Orchestrator/Executor/`/swarm`, enable Unlock Orchestrator (**off by default**) via any of:
+
+- **Luna Studio** → **More** → **Integration** → toggle **Unlock Orchestrator mode** → **Save modes** → **Apply integration**, then restart Antigravity.
+- **CLI:**
+  ```powershell
+  arg-luna sync-antigravity --target=all --unlock-orchestrator --apply
+  # or during install:
+  arg-luna install --unlock-orchestrator
+  ```
+- **Config (`config.json`):** set `"antigravity": { "unlockOrchestrator": true }`.
+
+You can also assign custom slot targets (`Orchestrator slot`, `Executor slot`, `Swarm slot`) under **Luna Studio → More → Routing**.
+
+## Common questions
+
+- **How do I add a provider or custom proxy?** Open **Luna Studio → Connect**, pick one of **19 built-in presets** or use **Custom Provider / Proxy** (`Provider ID`, `API Format`, `Base URL`, paste your `API Key` directly so it is stored encrypted, leave `API Key Env` empty unless using an OS env var, and keep **Auto-fetch `/models`** enabled).
+- **Can I use Ollama, LM Studio, vLLM, or llama.cpp?** Yes: click **Detect local** in **Luna Studio → Connect**, or run `arg-luna detect-local --add --sync --json`.
+- **My custom models do not show up in Antigravity.** Run `arg-luna doctor` and `arg-luna verify`, make sure the gateway (`arg-luna serve`) is running, re-apply **Integration** (`sync-antigravity --target=all --apply`), then **quit Antigravity completely and reopen it** (or launch via `%APPDATA%\arg-luna\launch-antigravity.cmd` on Windows / `arg-luna agy` for CLI).
+- **I upgraded or modified `arg-luna` — why did requests fail with old behavior?** Check if an older `arg-luna serve` process is still listening on `127.0.0.1:24180`; stop it and restart the newly built binary, then quit and reopen Antigravity.
+
+## Quickstart
+
+### Prerequisites
+
+- **Google Antigravity** (Desktop App, IDE, or `agy` CLI), opened and signed in at least once.
+- **Go 1.22+** if building from source (`install.ps1` / `install.sh` / `go build`), or PowerShell / `curl` for published releases.
+- Port **`24180`** free on `127.0.0.1`.
+
+### 1. Install
+
+Run from the cloned repository:
 
 ```powershell
-.\install.ps1
+# Windows (builds %LOCALAPPDATA%\arg-luna\bin\arg-luna.exe, adds PATH, starts Startup service, installs plugin & syncs Antigravity)
+.\install.ps1 -Sync
 ```
-
-The default output is:
-
-```text
-%LOCALAPPDATA%\arg-luna\bin\arg-luna.exe
-```
-
-To choose another directory:
-
-```powershell
-.\install.ps1 -InstallDir "$env:USERPROFILE\bin"
-```
-
-The installer does not automatically modify `PATH`. Add the selected directory to `PATH`, or invoke the executable using its full path.
-
-#### macOS/Linux
 
 ```sh
+# Linux / macOS (builds ~/.local/bin/arg-luna, configures user service, installs plugin & syncs Antigravity)
 chmod +x ./install.sh
-./install.sh
+./install.sh --sync
 ```
 
-The default output is `$HOME/.local/bin/arg-luna`. Add it to the current shell's `PATH` when needed:
+<details>
+<summary><strong>Manual source build, config vault locations, control commands, and OS services</strong></summary>
 
-```sh
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-#### Build directly with Go
-
-```sh
-go build -trimpath -ldflags '-s -w' -o ./arg-luna ./cmd/arg-luna
-```
-
-On Windows:
+**Build directly with Go / Make:**
 
 ```powershell
 go build -trimpath -ldflags '-s -w' -o .\arg-luna.exe .\cmd\arg-luna
-```
-
-### Configuration
-
-Arg-Luna reads the configuration from the operating-system user config directory. Set `ARG_LUNA_CONFIG` to use an explicit path.
-
-Default locations are normally:
-
-- Windows: `%APPDATA%\arg-luna\config.json`
-- macOS: `~/Library/Application Support/arg-luna/config.json`
-- Linux: `~/.config/arg-luna/config.json`
-
-The configuration contains providers, enabled models, model aliases, and routing defaults. Supported provider API values are `openai`, `openai-compatible`, `openai-responses`, `anthropic`, and `kiro`.
-
-#### Common provider presets
-
-| Runtime/provider | Base URL example | API value |
-| --- | --- | --- |
-| Ollama | `http://127.0.0.1:11434/v1` | `openai` |
-| LM Studio | `http://127.0.0.1:1234/v1` | `openai` |
-| vLLM | `http://127.0.0.1:8000/v1` | `openai` |
-| llama.cpp server | `http://127.0.0.1:8080/v1` | `openai` |
-| Anthropic-compatible service | `https://provider.example/v1` | `anthropic` |
-
-Loopback/private HTTP is allowed for local development. Non-local providers must use HTTPS, and provider URLs must not contain embedded credentials.
-
-#### Windows example: Ollama or another local OpenAI-compatible server
-
-```powershell
-$env:ARG_LUNA_CONFIG = "$env:USERPROFILE\.arg-luna\config.json"
-New-Item -ItemType Directory -Force -Path (Split-Path $env:ARG_LUNA_CONFIG) | Out-Null
-@'
-{
-  "schemaVersion": 1,
-  "server": {
-    "host": "127.0.0.1",
-    "port": 24180
-  },
-  "providers": [
-    {
-      "id": "local-openai",
-      "api": "openai",
-      "baseUrl": "http://127.0.0.1:11434/v1",
-      "models": [
-        {
-          "id": "llama3.2",
-          "alias": "luna-local",
-          "enabled": true
-        }
-      ],
-      "enabled": true
-    }
-  ],
-  "routing": {
-    "defaultModel": "luna-local",
-    "fallbackEnabled": true
-  }
-}
-'@ | Set-Content -Encoding utf8 $env:ARG_LUNA_CONFIG
-```
-
-#### macOS/Linux example
-
-```sh
-export ARG_LUNA_CONFIG="$HOME/.config/arg-luna/config.json"
-mkdir -p "$(dirname "$ARG_LUNA_CONFIG")"
-cat > "$ARG_LUNA_CONFIG" <<'JSON'
-{
-  "schemaVersion": 1,
-  "server": { "host": "127.0.0.1", "port": 24180 },
-  "providers": [
-    {
-      "id": "local-openai",
-      "api": "openai",
-      "baseUrl": "http://127.0.0.1:11434/v1",
-      "models": [
-        { "id": "llama3.2", "alias": "luna-local", "enabled": true }
-      ],
-      "enabled": true
-    }
-  ],
-  "routing": { "defaultModel": "luna-local", "fallbackEnabled": true }
-}
-JSON
-```
-
-For a remote provider, keep the secret in an environment variable and reference that variable with `apiKeyEnv`; never write the actual key into `config.json`:
-
-```powershell
-$env:OPENROUTER_API_KEY = 'replace-with-your-key'
-```
-
-```json
-{
-  "id": "openrouter",
-  "api": "openai",
-  "baseUrl": "https://openrouter.ai/api/v1",
-  "apiKeyEnv": "OPENROUTER_API_KEY",
-  "models": [{ "id": "replace/model", "alias": "remote-model", "enabled": true }],
-  "enabled": true
-}
-```
-
-### First run
-
-Check the configuration:
-
-```powershell
-arg-luna doctor --json
-arg-luna status
-arg-luna version
-```
-
-Start the gateway:
-
-```powershell
-arg-luna serve
-```
-
-On macOS/Linux, use the same commands after installing the binary. Verify the gateway from another terminal:
-
-```powershell
-Invoke-WebRequest http://127.0.0.1:24180/healthz
+.\arg-luna.exe install --sync
 ```
 
 ```sh
-curl --fail http://127.0.0.1:24180/healthz
+make build            # or: go build -trimpath -ldflags '-s -w' -o ./arg-luna ./cmd/arg-luna
+./arg-luna install --sync
 ```
 
-### Connect Arg-Luna to Antigravity
+**Configuration paths (`ARG_LUNA_CONFIG` overrides config file path):**
 
-1. Install and configure Arg-Luna.
-2. Start the gateway with `arg-luna serve`.
-3. Confirm that at least one provider and model has `enabled: true`.
-4. Run the Antigravity synchronization in dry-run mode:
+| Platform | Default `config.json` path |
+|---|---|
+| Windows | `%APPDATA%\arg-luna\config.json` |
+| macOS | `~/Library/Application Support/arg-luna/config.json` |
+| Linux | `~/.config/arg-luna/config.json` |
 
-   ```powershell
-   arg-luna sync-antigravity
-   ```
+**OS background service:**
 
-5. Review the JSON result. The default settings target is:
+| Platform | Service artifact | Behavior |
+|---|---|---|
+| Windows | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\arg-luna.vbs` | Hidden `WScript.Shell` launch of `arg-luna serve` (`0, False`) |
+| macOS | `~/Library/LaunchAgents/com.arg-luna.gateway.plist` | LaunchAgent user service |
+| Linux | `~/.config/systemd/user/arg-luna.service` | `systemd --user` unit |
 
-   ```text
-   %USERPROFILE%\.gemini\antigravity-cli\settings.json
-   ```
-
-   On macOS/Linux the equivalent default is under the user home directory at `.gemini/antigravity-cli/settings.json`.
-
-6. Apply only after reviewing the dry-run:
-
-   ```powershell
-   arg-luna sync-antigravity --apply
-   ```
-
-7. Restart Antigravity, or reload its model list if the application supports it.
-8. Select the generated `Luna <model>` entry in the Antigravity model picker.
-
-Arg-Luna-owned model endpoints use this form:
+**Lifecycle & diagnostic commands:**
 
 ```text
-gemini-api://127.0.0.1:24180/models/<alias-or-model-id>
+arg-luna serve                 # Run foreground gateway on 127.0.0.1:24180 (Ctrl+C cleans Windows HKCU env)
+arg-luna status                # JSON summary of config path, server settings, and provider count
+arg-luna doctor                # Inspect port 24180, Cloud Code catalog status, WinEnv, plugin & probe enabled models
+arg-luna verify                # Verify picker chain across App, IDE, Hub, CLI, and `agy models`
+arg-luna update [--force]      # Check GitHub Releases (with --repo=owner/repo override if needed)
+arg-luna uninstall --apply     # Cleanly removes service, HKCU env, plugin & synced entries (keeps config unless --purge)
 ```
 
-Use a custom settings path when required:
+</details>
 
-```powershell
-arg-luna sync-antigravity --path="C:\path\to\settings.json"
-arg-luna sync-antigravity --path="C:\path\to\settings.json" --apply
-```
+### 2. Connect models
 
-Remove only Arg-Luna-owned custom models and preserve unrelated custom models:
+Open **Luna Studio** directly inside Antigravity's **Plugins** panel or in your browser at **`http://127.0.0.1:24180/studio`**:
 
-```powershell
-arg-luna sync-antigravity --remove --apply
-```
+- **Built-in Presets (19):** Open **Connect**, choose a preset (`OpenAI`, `Anthropic`, `OpenRouter`, `DeepSeek`, `Gemini`, `Groq`, `Mistral`, `xAI`, `MiniMax`, `Qwen`, `Kimi`, `Kiro`, `Together`, `Fireworks`, `Cerebras`, `SambaNova`, `SiliconFlow`, `Hugging Face`, `Workers AI`, `Ollama`, `LM Studio`, `vLLM`, `llama.cpp`, etc.), enter your API key (stored encrypted) or env var name, and click **Add provider**.
+- **Custom Provider / Proxy:** Fill in `Provider ID`, `API Format`, `Base URL`, optional encrypted `API Key` (or `API Key Env` var name), and keep **Auto-fetch `/models`** toggled on to pull available models automatically.
+- **Local Runtimes:** Click **Detect local** → **Quick Add Detected** / **Add & Sync All**, or run:
+  ```powershell
+  arg-luna detect-local --add --sync --json
+  ```
 
-The sync command creates a backup when changing an existing file, refuses symlinks, preserves supported JSONC comments around the custom-model block, writes atomically, and verifies the result. Always run the dry-run first.
+### 3. Sync & Restart Antigravity
 
-> This integration synchronizes an Antigravity-compatible settings file. It does not bypass entitlement, install desktop certificates, inject proprietary Cloud Code roles, or reproduce undocumented IDE login flows.
+- Click **Apply integration** in **Luna Studio → More → Integration** (or run `arg-luna sync-antigravity --target=all --apply`).
+- Quit Antigravity App/IDE completely and reopen it (or run `%APPDATA%\arg-luna\launch-antigravity.cmd` on Windows, or `arg-luna agy` for `agy` CLI).
+- Pick your model (or `Luna <model>` / `byom/...` route) in the Antigravity model selector.
 
-### Gateway endpoints
+## Account safety and Antigravity Terms
 
-With the server running:
+- **Official client only:** `Antigravity.app`, `app.asar`, and `language_server` are never modified or patched.
+- **No Google credential harvesting:** Google OAuth tokens are never read, stored, decrypted, or exported; native model requests remain authentic.
+- **Loopback-only by default:** Gateway listens strictly on `127.0.0.1:24180`. On Windows, `arg-luna serve` sets `CLOUD_CODE_URL`, `GOOGLE_GEMINI_BASE_URL`, `GEMINI_API_BASE_URL`, `AICODE_ENDPOINT_URL`, and default `GEMINI_API_KEY` (only when unset) in `HKCU\Environment` tracked via `ARG_LUNA_USER_ENV`, and removes only keys it owns cleanly upon exit (`ARG_LUNA_NO_USER_ENV=1` disables this completely).
+- **Clean backups & uninstall:** Existing Antigravity settings are backed up once to `*.arg-luna.bak` before any edit, symlinks are rejected, writes are atomic, and `arg-luna uninstall --apply` reverses all synced entries, plugin files, and startup descriptors cleanly.
+- **Optional Admin Auth:** Studio works seamlessly on `127.0.0.1` without requiring a Bearer token; set `ARG_LUNA_ADMIN_TOKEN` (or `ARG_LUNA_REQUIRE_ADMIN_TOKEN=1`) to enforce Bearer authentication alongside built-in CSRF origin checks.
 
-- `POST /v1beta/models/<model>:generateContent` — Gemini-compatible unary request.
-- `POST /v1beta/models/<model>:streamGenerateContent` — Gemini-compatible stream.
-- `POST /v1/chat/completions` — OpenAI Chat Completions.
-- `POST /v1/responses` — OpenAI Responses.
-- `POST /v1/messages` — Anthropic Messages.
-- `GET /v1/models` or `GET /models` — configured model listing.
-- `GET /healthz` — liveness.
-- `GET /readyz` — readiness and route status.
-- `GET /studio` — read-only local Studio shell.
+## Usage
 
-Admin/control endpoints require the configured `ARG_LUNA_ADMIN_TOKEN`. Cloud Code compatibility is disabled unless an explicit HTTPS upstream is configured.
+### Studio 5-Tab Workspace
 
-### Main commands
+| Tab | Capabilities |
+|---|---|
+| **Models** | Search models/providers, toggle models on/off, manually add models/aliases, trigger `Probe` (inference check) & `Tool Test` (real function-call check), set default model. |
+| **Usage** | Live KPI strip (`Requests`, `Cache hit rate`, `Average latency`, `Total tokens`), per-provider usage breakdown, SVG `24h`/`14d` traffic chart, `Clear metrics`, `Reset breakers`, `Export JSON` / `Export CSV`. |
+| **Connect** | 19 provider presets (All/Cloud/Local), `Detect local` scanner, `Custom Provider / Proxy` with `/models` auto-fetch, `Accounts & Multi-Account Pool` (`fill-first` / `round-robin`, 429 cooldowns, sticky window, PKCE OAuth start), encrypted secret input. |
+| **More** | **Activity** feed (filter `All` / `Errors` / `Stream`, search endpoints/models/errors); **Routing** (`Default model`, fallback order, `Orchestrator`/`Executor`/`Swarm` slot mapping, `429/5xx` fallback toggle, guardrails); **Integration** (live target inspection, `Unlock Orchestrator mode`, `Gateway Mode`, Dry-run preview, Apply/Remove sync, copy `settings.json` snippet). |
+| **Advanced** | Redacted config `Export` / `Import` (`JSON` or `Base64`, `Merge` or `Replace`), version update checker (`Check now`), `Hot Reload Config`, `Plugin Status`, optional admin token box & diagnostic output. |
+
+Top header supports **`EN | VI`** live language switching, **`Theme`** (`Auto` / `Light` / `Dark`), **`Refresh`**, gateway status badge, and **`Save & Apply`**.
+
+### Gateway HTTP APIs
+
+- `POST /v1beta/models/<model>:generateContent` & `:streamGenerateContent` & `:countTokens` (`GET /v1beta/models` lists enabled models)
+- `POST /v1/chat/completions` — OpenAI Chat Completions
+- `POST /v1/responses` — OpenAI Responses API
+- `POST /v1/messages` — Anthropic Messages API
+- `GET /v1/models` & `GET /models` — Configured model catalog
+- `POST /v1internal:*`, `POST /v1alpha:*`, `/aicode/*` — Mixed Mode Cloud Code / AICode pass-through & model/experiment injection (also served over loopback TLS on port `24180`)
+- `GET /healthz`, `GET /readyz`, `GET /studio`
+
+### CLI Reference
 
 ```text
-arg-luna version
-arg-luna doctor --json
-arg-luna status
 arg-luna serve
-arg-luna sync-antigravity
-arg-luna sync-antigravity --apply
-arg-luna sync-antigravity --remove --apply
+arg-luna install [--sync|--no-sync] [--dry-run] [--no-start] [--unlock-orchestrator] [--gateway-mode]
+arg-luna uninstall [--apply] [--purge]
+arg-luna doctor
+arg-luna verify
+arg-luna status
+arg-luna agy [agy-args...]
+arg-luna presets [--json]
+arg-luna detect-local [--add] [--sync] [--dry-run] [--json]
+arg-luna sync-antigravity [--target=all|app|ide|cli|hub|gateway] [--unlock-orchestrator] [--gateway-mode] [--remove] [--apply]
+arg-luna desktop-hook
+arg-luna accounts status|add|import|strategy|remove|reset
+arg-luna install-plugin [--apply] [--path=DIR]
+arg-luna plugin-status [--path=DIR]
+arg-luna uninstall-plugin [--apply] [--path=DIR]
+arg-luna update [--force] [--repo=owner/repo]
 arg-luna mcp
-arg-luna service-descriptor
-arg-luna service-install
-arg-luna service-install --apply
-arg-luna service-status
-arg-luna service-uninstall
-arg-luna service-uninstall --apply
-arg-luna install-plugin
-arg-luna install-plugin --apply
-```
-
-`sync-antigravity`, `service-install`, `service-uninstall`, and plugin installation are non-mutating by default. `--apply` is required for the corresponding mutation.
-
-Arg-Luna intentionally does not provide `chatgpt login`, Google credential import, entitlement unlock, or remote self-update commands. Those provider-specific flows require exact contracts and are not guessed or bypassed.
-
-### Troubleshooting
-
-- `doctor --json` prints the config path and configured provider count.
-- `status` prints normalized server and provider state.
-- If Antigravity does not show a model, confirm the gateway is running, the provider/model is enabled, and synchronization returned a model entry. Restart Antigravity after applying settings.
-- If a request fails, verify `baseUrl`, `api`, model `id`, and the environment variable named by `apiKeyEnv`.
-- Remote HTTP is rejected; use HTTPS for non-local providers.
-- A symlink, malformed JSON/JSONC file, ownership mismatch, or failed verification causes Arg-Luna to refuse the settings mutation.
-- `go test -race ./...` on Windows may require a CGO-capable compiler; the CI race job runs on a CGO-enabled runner.
-
-### Security defaults
-
-- Loopback binding by default; public binding is not enabled by configuration validation.
-- HTTPS required for non-local upstreams.
-- API keys are read from environment variables and are not written to config.
-- Prompt bodies are not logged or persisted by default.
-- Provider errors are sanitized before being returned or recorded.
-- Settings, token, plugin, and service writes use validation, ownership checks, atomic writes, and rollback where applicable.
-- No arbitrary shell/process execution is exposed through MCP or plugin surfaces.
-
-### Development
-
-```sh
-gofmt -w $(find cmd internal -name '*.go')
-go test ./...
-go vet ./...
-go test -race ./...
-```
-
-Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SECURITY.md](docs/SECURITY.md), [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md), and [docs/RELEASE.md](docs/RELEASE.md) before changing integrations.
-
----
-
-## Tiếng Việt
-
-### Arg-Luna cung cấp gì?
-
-Arg-Luna là LLM gateway độc lập, ưu tiên chạy local, dùng để kết nối custom model vào settings tương thích với Antigravity. Gateway chạy tại `127.0.0.1:24180`, chuyển đổi request Gemini/OpenAI/Anthropic được hỗ trợ, định tuyến tới provider local hoặc HTTPS, rồi đồng bộ model Arg-Luna vào file settings của Antigravity.
-
-> Arg-Luna không tuyên bố thay thế 100% mọi hành vi proprietary của Antigravity, Cloud Code, OAuth, entitlement hoặc IDE. Xem ma trận đầy đủ tại [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
-
-### Chức năng chính
-
-- Gateway loopback tại `http://127.0.0.1:24180`.
-- Gemini `generateContent`, `streamGenerateContent` và ước lượng `countTokens` local.
-- OpenAI Chat Completions, OpenAI Responses, Anthropic Messages và Kiro event stream đã cấu hình.
-- Model alias, fallback routing, retry có giới hạn, giới hạn RPM/concurrent và circuit breaker.
-- Hỗ trợ text stream, thinking/reasoning, tool call, usage, cancellation và provider error đã sanitize trong các adapter tương ứng.
-- Đồng bộ custom model vào settings Antigravity với dry-run, ownership filter, backup, atomic write, verify và rollback.
-- Cloud Code/catalog proxy HTTPS opt-in, có lọc credential và giới hạn response.
-- Admin API có xác thực cho status, account, activity, stats, plugin status và MCP bridge giới hạn.
-- MCP/plugin read-only, service descriptor đa nền tảng, release manifest, checksum, SBOM metadata và primitive ký Ed25519.
-
-Arg-Luna chạy **song song** với Antigravity. Traffic native vẫn do Antigravity quản lý; custom model được đồng bộ bởi Arg-Luna sẽ trỏ vào gateway local. Arg-Luna không patch `app.asar`, không sửa binary Antigravity, không đọc database credential Google/IDE và không bypass entitlement.
-
-### Yêu cầu
-
-- Windows 10/11, macOS hoặc Linux.
-- Go 1.22 trở lên nếu build từ source.
-- Ollama, LM Studio, vLLM, llama.cpp hoặc provider HTTPS tương thích OpenAI/Anthropic.
-- Đã cài Antigravity nếu muốn đồng bộ custom model.
-
-### Cài đặt Windows
-
-Mở PowerShell trong thư mục repository:
-
-```powershell
-.\install.ps1
-```
-
-Binary mặc định nằm tại:
-
-```text
-%LOCALAPPDATA%\arg-luna\bin\arg-luna.exe
-```
-
-Đổi thư mục cài:
-
-```powershell
-.\install.ps1 -InstallDir "$env:USERPROFILE\bin"
-```
-
-Installer build trực tiếp từ source local, không tải/chạy remote installer và không tự sửa `PATH`.
-
-### Cài đặt macOS/Linux
-
-```sh
-chmod +x ./install.sh
-./install.sh
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-Binary mặc định là `$HOME/.local/bin/arg-luna`.
-
-### Cấu hình provider
-
-Đường dẫn config mặc định thường là:
-
-- Windows: `%APPDATA%\arg-luna\config.json`
-- macOS: `~/Library/Application Support/arg-luna/config.json`
-- Linux: `~/.config/arg-luna/config.json`
-
-Có thể dùng `ARG_LUNA_CONFIG` để chỉ định file khác. API provider hỗ trợ gồm `openai`, `openai-compatible`, `openai-responses`, `anthropic` và `kiro`.
-
-Các local runtime phổ biến:
-
-| Runtime | Base URL | API |
-| --- | --- | --- |
-| Ollama | `http://127.0.0.1:11434/v1` | `openai` |
-| LM Studio | `http://127.0.0.1:1234/v1` | `openai` |
-| vLLM | `http://127.0.0.1:8000/v1` | `openai` |
-| llama.cpp | `http://127.0.0.1:8080/v1` | `openai` |
-
-HTTP chỉ được phép cho local/private development. Provider remote phải dùng HTTPS và URL không được chứa credential.
-
-Ví dụ config:
-
-```json
-{
-  "schemaVersion": 1,
-  "server": { "host": "127.0.0.1", "port": 24180 },
-  "providers": [
-    {
-      "id": "local-openai",
-      "api": "openai",
-      "baseUrl": "http://127.0.0.1:11434/v1",
-      "models": [
-        { "id": "llama3.2", "alias": "luna-local", "enabled": true }
-      ],
-      "enabled": true
-    }
-  ],
-  "routing": { "defaultModel": "luna-local", "fallbackEnabled": true }
-}
-```
-
-Nếu dùng provider remote, đặt key trong environment variable, không ghi key vào config:
-
-```powershell
-$env:OPENROUTER_API_KEY = 'your-key'
-```
-
-Sau đó đặt `apiKeyEnv` của provider thành `OPENROUTER_API_KEY`.
-
-### Chạy lần đầu
-
-```powershell
-arg-luna doctor --json
-arg-luna status
 arg-luna version
-arg-luna serve
 ```
 
-Kiểm tra gateway:
+## Documentation
 
-```powershell
-Invoke-WebRequest http://127.0.0.1:24180/healthz
-```
+- [Compatibility Matrix](docs/COMPATIBILITY.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Security](docs/SECURITY.md)
+- [Threat Model](docs/THREAT-MODEL.md)
+- [Clean-Room Provenance](docs/PROVENANCE.md)
+- [Release Guide](docs/RELEASE.md)
+- [Milestones](docs/MILESTONE.md)
 
-### Kết nối Arg-Luna với Antigravity
+## License & Provenance
 
-1. Cài và cấu hình Arg-Luna.
-2. Chạy `arg-luna serve`.
-3. Đảm bảo provider và model có `enabled: true`.
-4. Chạy dry-run trước:
-
-   ```powershell
-   arg-luna sync-antigravity
-   ```
-
-5. Review JSON output. File mặc định là:
-
-   ```text
-   %USERPROFILE%\.gemini\antigravity-cli\settings.json
-   ```
-
-6. Nếu đúng, áp dụng:
-
-   ```powershell
-   arg-luna sync-antigravity --apply
-   ```
-
-7. Restart Antigravity hoặc reload model list.
-8. Chọn model `Luna <model>` trong model picker.
-
-Endpoint được tạo có dạng:
-
-```text
-gemini-api://127.0.0.1:24180/models/<alias-hoac-model-id>
-```
-
-Chỉ định settings path khác:
-
-```powershell
-arg-luna sync-antigravity --path="C:\path\to\settings.json"
-arg-luna sync-antigravity --path="C:\path\to\settings.json" --apply
-```
-
-Gỡ riêng model do Arg-Luna sở hữu:
-
-```powershell
-arg-luna sync-antigravity --remove --apply
-```
-
-Lệnh sync tạo backup, từ chối symlink, giữ comment JSONC trong vùng hỗ trợ, ghi atomic và verify sau khi ghi. Luôn chạy dry-run trước `--apply`.
-
-> Tích hợp này chỉ đồng bộ file settings tương thích với Antigravity. Nó không bypass entitlement, không cài desktop certificate, không inject Cloud Code role proprietary và không giả lập login IDE undocumented.
-
-### Lệnh chính
-
-```text
-arg-luna version
-arg-luna doctor --json
-arg-luna status
-arg-luna serve
-arg-luna sync-antigravity
-arg-luna sync-antigravity --apply
-arg-luna sync-antigravity --remove --apply
-arg-luna mcp
-arg-luna service-descriptor
-arg-luna service-install
-arg-luna service-install --apply
-arg-luna service-status
-arg-luna service-uninstall
-arg-luna service-uninstall --apply
-arg-luna install-plugin
-arg-luna install-plugin --apply
-```
-
-Các lệnh mutation đều dry-run hoặc read-only mặc định. Cần truyền `--apply` mới thay đổi settings, service hoặc plugin.
-
-Arg-Luna cố ý chưa có `chatgpt login`, import Google credential, entitlement unlock hoặc remote self-update. Các flow này cần contract chính xác và không được đoán/bypass.
-
-### Xử lý lỗi
-
-- `doctor --json` in config path và số provider.
-- `status` in trạng thái server/provider đã normalize.
-- Nếu Antigravity không thấy model, kiểm tra gateway đang chạy, provider/model đã enable, sync trả về model entry và restart Antigravity.
-- Nếu request lỗi, kiểm tra `baseUrl`, `api`, model `id` và environment variable của `apiKeyEnv`.
-- Provider remote dùng HTTP sẽ bị từ chối; dùng HTTPS.
-- Symlink, JSON/JSONC hỏng, ownership mismatch hoặc verify thất bại sẽ khiến Arg-Luna từ chối mutation.
-- `go test -race ./...` trên Windows có thể cần compiler hỗ trợ CGO; CI chạy race test trên runner có CGO.
-
-### Mặc định bảo mật
-
-- Bind loopback mặc định; validation không cho public binding.
-- HTTPS bắt buộc với upstream không local.
-- API key đọc từ environment variable, không ghi vào config.
-- Prompt không được log hoặc persist mặc định.
-- Provider error được sanitize.
-- Settings, token, plugin và service write có validation, ownership check, atomic write và rollback nếu phù hợp.
-- MCP/plugin không cung cấp arbitrary shell/process execution.
-
-### Phát triển
-
-```sh
-gofmt -w $(find cmd internal -name '*.go')
-go test ./...
-go vet ./...
-go test -race ./...
-```
-
-Đọc [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SECURITY.md](docs/SECURITY.md), [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md), [docs/RELEASE.md](docs/RELEASE.md) trước khi thay đổi integration.
-
----
-
-## License / Giấy phép
-
-MIT. Xem [LICENSE](LICENSE). Implementation được viết độc lập, không sao chép source code upstream; xem [NOTICE](NOTICE).
+Released under the [MIT License](LICENSE). Arg-Luna is an independent clean-room Go standard library implementation inspired behaviorally by [minhdevtry/agy-byom](https://github.com/minhdevtry/agy-byom) without copying upstream source files — see [NOTICE](NOTICE) and [docs/PROVENANCE.md](docs/PROVENANCE.md).

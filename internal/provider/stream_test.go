@@ -122,3 +122,53 @@ func TestResponsesEventRejectsMalformedFrame(t *testing.T) {
 		t.Fatalf("malformed event = %#v", ev)
 	}
 }
+
+func TestOpenAIStreamMultiEventAndFragmentedToolCalls(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = io.WriteString(w, "data: {\"id\":\"cmpl-1\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning\":\"thinking...\"}}]}\n\n")
+		_, _ = io.WriteString(w, "data: {\"id\":\"cmpl-1\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"id\":\"call_abc\",\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]}}]}\n\n")
+		_, _ = io.WriteString(w, "data: {\"id\":\"cmpl-1\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"id\":\"\",\"type\":\"\",\"function\":{\"name\":\"\",\"arguments\":\"{\\\"tz\\\":\\\"\"}}]}}]}\n\n")
+		_, _ = io.WriteString(w, "data: {\"id\":\"cmpl-1\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"id\":\"\",\"type\":\"\",\"function\":{\"name\":\"\",\"arguments\":\"UTC\\\"}\"}}]}}]}\n\n")
+		_, _ = io.WriteString(w, "data: {\"id\":\"cmpl-1\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":4,\"total_tokens\":7}}\n\n")
+		_, _ = io.WriteString(w, "data: [DONE]\n\n")
+	}))
+	defer server.Close()
+
+	p := NewHTTP("p", server.URL, "key", "openai-compatible", 10)
+	st, err := p.Stream(context.Background(), protocol.ChatRequest{Model: "demo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	var got []protocol.StreamEvent
+	for {
+		ev, err := st.Recv()
+		if err != nil {
+			t.Fatalf("Recv error: %v (events=%#v)", err, got)
+		}
+		got = append(got, ev)
+		if ev.Kind == protocol.EventDone {
+			break
+		}
+	}
+	if len(got) != 7 {
+		t.Fatalf("expected 7 events (thinking, 3 tool deltas, text, usage, done), got %d: %#v", len(got), got)
+	}
+	if got[0].Kind != protocol.EventThinkingDelta || got[0].Thinking != "thinking..." {
+		t.Fatalf("unexpected reasoning event: %#v", got[0])
+	}
+	if got[1].Kind != protocol.EventToolCallDelta || got[1].ToolCall.ID != "call_abc" || got[1].ToolCall.Function.Name != "get_time" {
+		t.Fatalf("unexpected first tool delta: %#v", got[1])
+	}
+	if got[4].Kind != protocol.EventTextDelta || got[4].Text != "ok" {
+		t.Fatalf("expected combined chunk text delta, got %#v", got[4])
+	}
+	if got[5].Kind != protocol.EventUsage || got[5].Usage == nil || got[5].Usage.TotalTokens != 7 {
+		t.Fatalf("expected combined chunk usage, got %#v", got[5])
+	}
+	if got[6].Kind != protocol.EventDone || got[6].FinishReason != "stop" {
+		t.Fatalf("expected done with stop reason, got %#v", got[6])
+	}
+}

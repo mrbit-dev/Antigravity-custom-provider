@@ -2,20 +2,26 @@ package server
 
 import (
 	"arg-luna/internal/antigravity"
+	"arg-luna/internal/buildinfo"
 	"arg-luna/internal/config"
+	"arg-luna/internal/discovery"
+	"arg-luna/internal/presets"
 	"encoding/json"
+	"io"
 	"net/http"
+	"os"
 	"reflect"
 )
 
 func (s *Server) models(w http.ResponseWriter, r *http.Request) {
-	var data []map[string]any
-	for _, p := range s.cfg.Providers {
+	cfg, _ := s.current()
+	data := make([]map[string]any, 0)
+	for _, p := range cfg.Providers {
 		if !p.Enabled {
 			continue
 		}
 		for _, m := range p.Models {
-			if !m.Enabled {
+			if !m.Enabled || m.Hidden {
 				continue
 			}
 			id := m.ID
@@ -27,80 +33,351 @@ func (s *Server) models(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": data})
 }
-func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"service": "arg-luna", "version": "0.1.0", "listen": s.http.Addr, "routes": s.router.Status(), "providers": len(s.cfg.Providers)})
+
+func (s *Server) geminiModels(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	cfg, _ := s.current()
+	list := make([]map[string]any, 0)
+	for _, p := range cfg.Providers {
+		if !p.Enabled {
+			continue
+		}
+		for _, m := range p.Models {
+			if !m.Enabled || m.Hidden {
+				continue
+			}
+			id := m.ID
+			if m.Alias != "" {
+				id = m.Alias
+			}
+			display := m.Name
+			if display == "" {
+				display = "Luna " + id
+			}
+			inLim := m.ContextWindow
+			if inLim <= 0 {
+				inLim = 200000
+			}
+			outLim := m.MaxTokens
+			if outLim <= 0 {
+				outLim = 32768
+			}
+			list = append(list, map[string]any{
+				"name":                       "models/" + id,
+				"displayName":                display,
+				"inputTokenLimit":            inLim,
+				"outputTokenLimit":           outLim,
+				"supportedGenerationMethods": []string{"generateContent", "streamGenerateContent", "countTokens"},
+			})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"models": list})
 }
+
+func (s *Server) overview(w http.ResponseWriter, r *http.Request) {
+	cfg, rt := s.current()
+	authMode := "loopback"
+	if os.Getenv("ARG_LUNA_ADMIN_TOKEN") != "" {
+		authMode = "token"
+	}
+	modelCount := 0
+	for _, p := range cfg.Providers {
+		if !p.Enabled {
+			continue
+		}
+		for _, m := range p.Models {
+			if m.Enabled {
+				modelCount++
+			}
+		}
+	}
+	var uptimeSec int64
+	if s.telemetry != nil {
+		uptimeSec = s.telemetry.UptimeSeconds()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"service":   "arg-luna",
+		"version":   buildinfo.Version,
+		"authMode":  authMode,
+		"listen":    s.http.Addr,
+		"routes":    rt.Status(),
+		"providers": len(cfg.Providers),
+		"models":    modelCount,
+		"uptimeSec": uptimeSec,
+		"cloudCode": s.cloudCodeStatus(),
+		"winEnv":    antigravity.WindowsUserEnvStatus(),
+		"plugin":    s.currentPluginStatus(),
+	})
+}
+
 func (s *Server) adminConfig(w http.ResponseWriter, r *http.Request) {
+	curCfg, _ := s.current()
 	if r.Method == http.MethodGet {
-		writeJSON(w, http.StatusOK, s.cfg)
+		writeJSON(w, http.StatusOK, curCfg)
 		return
 	}
 	if r.Method != http.MethodPost && r.Method != http.MethodPut {
-		http.Error(w, "method not allowed", 405)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, s.cfg.Server.MaxBodyBytes)
+	r.Body = http.MaxBytesReader(w, r.Body, curCfg.Server.MaxBodyBytes)
 	defer r.Body.Close()
 	var c config.Config
 	if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
-		writeJSON(w, 400, map[string]string{"error": "invalid config"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid config"})
 		return
 	}
 	c = c.Normalize()
 	if err := c.Validate(); err != nil {
-		writeJSON(w, 400, map[string]string{"error": err.Error()})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	path := config.NewStore("")
-	if err := path.Save(c); err != nil {
-		writeJSON(w, 500, map[string]string{"error": "config save failed"})
+	if err := s.configStore().Save(c); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "config save failed"})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"ok": true, "restartRequired": true})
+	restartRequired, err := s.applyConfig(c)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	resp := map[string]any{"ok": true, "reloaded": true, "restartRequired": restartRequired}
+	if r.URL.Query().Get("sync") == "1" || r.URL.Query().Get("sync") == "true" {
+		if syncRes, syncErr := antigravity.SyncTargets(c, antigravity.MultiSyncOptions{
+			Target:       "all",
+			DryRun:       false,
+			Backup:       true,
+			GatewayAlive: true,
+		}); syncErr == nil {
+			resp["settingsChanged"] = syncRes.Changed
+			resp["sync"] = syncRes
+		}
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
+
 func (s *Server) syncAntigravity(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", 405)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	cfg, _ := s.current()
+	target := r.URL.Query().Get("target")
 	dry := r.URL.Query().Get("dryRun") != "false"
 	remove := r.URL.Query().Get("remove") == "true"
-	res, err := antigravity.Sync(s.cfg, antigravity.SyncOptions{DryRun: dry, Remove: remove, Backup: true})
+
+	if r.Body != nil && r.Body != http.NoBody {
+		var body struct {
+			Target string `json:"target"`
+			DryRun *bool  `json:"dryRun"`
+			Remove *bool  `json:"remove"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err == nil {
+			if body.Target != "" {
+				target = body.Target
+			}
+			if body.DryRun != nil {
+				dry = *body.DryRun
+			}
+			if body.Remove != nil {
+				remove = *body.Remove
+			}
+		}
+		r.Body.Close()
+	}
+	if target == "" {
+		target = "cli"
+	}
+	res, err := antigravity.SyncTargets(cfg, antigravity.MultiSyncOptions{
+		Target:       target,
+		DryRun:       dry,
+		Remove:       remove,
+		Backup:       true,
+		GatewayAlive: true,
+	})
 	if err != nil {
-		writeJSON(w, 400, map[string]string{"error": err.Error()})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, res)
+	writeJSON(w, http.StatusOK, res)
 }
+
 func (s *Server) detectLocal(w http.ResponseWriter, r *http.Request) {
-	hosts := []string{"http://127.0.0.1:11434/v1", "http://127.0.0.1:1234/v1", "http://127.0.0.1:8000/v1"}
-	var found []string
-	for _, h := range hosts {
-		req, _ := http.NewRequestWithContext(r.Context(), http.MethodGet, h+"/models", nil)
-		resp, err := http.DefaultClient.Do(req)
-		if err == nil {
-			resp.Body.Close()
-			if resp.StatusCode < 500 {
-				found = append(found, h)
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	runtimes := discovery.Probe(r.Context(), discovery.DefaultTargets(), nil)
+	found := make([]string, 0)
+	for _, rt := range runtimes {
+		if rt.Reachable {
+			found = append(found, rt.BaseURL)
+		}
+	}
+	resp := map[string]any{
+		"providers": found,
+		"runtimes":  runtimes,
+	}
+	if r.Method == http.MethodPost {
+		var body struct {
+			Add    bool   `json:"add"`
+			Sync   bool   `json:"sync"`
+			Target string `json:"target"`
+		}
+		if r.Body != nil {
+			defer r.Body.Close()
+			curCfg, _ := s.current()
+			limited := http.MaxBytesReader(w, r.Body, curCfg.Server.MaxBodyBytes)
+			raw, err := io.ReadAll(limited)
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+				return
+			}
+			if len(raw) > 0 {
+				if err := json.Unmarshal(raw, &body); err != nil {
+					writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+					return
+				}
+			}
+		}
+		add := body.Add || r.URL.Query().Get("add") == "true"
+		syncFlag := body.Sync || r.URL.Query().Get("sync") == "true"
+		target := body.Target
+		if target == "" {
+			target = r.URL.Query().Get("target")
+		}
+		if target == "" {
+			target = "all"
+		}
+		if add {
+			curCfg, _ := s.current()
+			merged, added := discovery.MergeDetected(curCfg, runtimes)
+			merged = merged.Normalize()
+			if err := merged.Validate(); err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				return
+			}
+			if err := s.configStore().Save(merged); err != nil {
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "config save failed"})
+				return
+			}
+			restartRequired, err := s.applyConfig(merged)
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				return
+			}
+			resp["added"] = added
+			resp["reloaded"] = true
+			resp["restartRequired"] = restartRequired
+			if syncFlag {
+				syncRes, err := antigravity.SyncTargets(merged, antigravity.MultiSyncOptions{
+					Target:       target,
+					DryRun:       false,
+					Backup:       true,
+					GatewayAlive: true,
+				})
+				if err != nil {
+					writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+					return
+				}
+				resp["sync"] = syncRes
 			}
 		}
 	}
-	writeJSON(w, 200, map[string]any{"providers": found})
+	writeJSON(w, http.StatusOK, resp)
 }
+
+func (s *Server) listPresets(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"presets": presets.All()})
+}
+
+func (s *Server) addProviderFromPreset(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	curCfg, _ := s.current()
+	r.Body = http.MaxBytesReader(w, r.Body, curCfg.Server.MaxBodyBytes)
+	defer r.Body.Close()
+	var in struct {
+		PresetID  string   `json:"presetId"`
+		Models    []string `json:"models"`
+		APIKeyEnv string   `json:"apiKeyEnv"`
+		BaseURL   string   `json:"baseUrl"`
+		APIKey    string   `json:"apiKey"`
+		AutoFetch bool     `json:"autoFetch"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
+		return
+	}
+	preset, ok := presets.Find(in.PresetID)
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown preset"})
+		return
+	}
+	cleanEnv, cleanKey, migrated := normalizeProviderAuthInput(in.APIKeyEnv, in.APIKey)
+	modelsInput := in.Models
+	if in.AutoFetch && len(modelsInput) == 0 {
+		probeProv := presets.ToProviderConfig(preset, nil, cleanEnv, in.BaseURL)
+		if fetched, err := discovery.FetchProviderModels(r.Context(), nil, probeProv, cleanKey, s.authHook().Resolve); err == nil && len(fetched) > 0 {
+			modelsInput = fetched
+		}
+	}
+	prov := presets.ToProviderConfig(preset, modelsInput, cleanEnv, in.BaseURL)
+	next := presets.UpsertProvider(curCfg, prov)
+	next = s.storeInlineProviderKey(r.Context(), next, prov.ID, cleanKey).Normalize()
+	if err := next.Validate(); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if err := s.configStore().Save(next); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "config save failed"})
+		return
+	}
+	restartRequired, err := s.applyConfig(next)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	resp := map[string]any{
+		"ok":              true,
+		"provider":        prov,
+		"reloaded":        true,
+		"restartRequired": restartRequired,
+	}
+	if migrated {
+		resp["apiKeyMigrated"] = true
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
 func (s *Server) reload(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", 405)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	st := config.NewStore("")
-	c, err := st.Load()
+	c, err := s.configStore().Load()
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": "reload failed"})
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "reload failed"})
 		return
 	}
-	if !reflect.DeepEqual(s.cfg, c) {
-		writeJSON(w, http.StatusConflict, map[string]any{"ok": false, "restartRequired": true, "message": "configuration loaded but active providers require restart"})
+	curCfg, _ := s.current()
+	if reflect.DeepEqual(curCfg, c) {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "changed": false, "reloaded": false, "restartRequired": false})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"ok": true, "changed": false})
+	restartRequired, err := s.applyConfig(c)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "changed": true, "reloaded": true, "restartRequired": restartRequired})
 }

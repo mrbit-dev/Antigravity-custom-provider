@@ -2,21 +2,22 @@
 
 | Surface | Status | Notes |
 |---|---|---|
-| Gemini `generateContent` | Partial | Unary text, media/tool normalization and configured routing. Thought signatures and complete tool-result replay remain partial. |
-| Gemini `countTokens` | Partial | Deterministic local estimate, not a provider tokenizer result. |
-| Gemini `streamGenerateContent` | Partial | Text/function-call/thinking deltas, flush and cancellation are fixture-tested; full usage/tool-result parity remains partial. |
-| OpenAI Chat Completions | Partial | Unary and SSE text/tool/thinking/usage/error events; complete tool replay remains partial. |
-| Anthropic Messages | Partial | Unary blocks/tool use and SSE text/thinking/error lifecycle; complete media parity remains partial. |
-| OpenAI Responses | Partial | Mapping and `response.*` SSE including reasoning summary; encrypted reasoning/replay remains partial. |
-| Kiro event stream | Partial | Explicit adapter, AWS CRC framing, text/thinking/tool/usage/done/error mapping and cancellation; provider auth remains partial. |
-| SSE/event lifecycle | Partial | Bounded channels, terminal de-duplication, incomplete errors, flush, cancellation and stream-safe fallback. |
-| Local OpenAI endpoints | Compatible when configured | Ollama/LM Studio/vLLM work through configured OpenAI-compatible endpoints; no automatic discovery. |
-| Antigravity CLI/Hub/IDE sync | Partial | Dry-run/apply/remove, ownership filtering, comment-preserving JSONC replacement, lock, atomic write, backup and verification. Desktop hooks/certificates and OS registration remain gated. |
-| OAuth/account pools | Partial | PKCE, state/nonce, config-driven profiles, bounded exchange, redacted metadata, refresh generation/single-flight, AES-GCM file storage, Windows DPAPI backend and OIDC/JWKS. Provider-specific identity contracts remain partial. |
-| Cloud Code/AICode | Partial | Opt-in HTTPS proxy, credential stripping, catalog/experiment/config transforms and preserve-unknown fields. Native role injection, gRPC/HTTP2 and exact schemas remain partial. |
-| Studio | Partial | Read-only shell plus admin-gated stats/activity/accounts/models; full sidecar/control panel remains partial. |
-| MCP | Partial | Bounded stdio JSON-RPC and admin-gated bounded HTTP read-only bridge; full upstream tool parity remains partial. |
-| Plugin | Partial | Atomic rollback-safe installer, symlink/path safety, hashed manifest and tamper/missing status; full sidecar/rules/skills lifecycle remains partial. |
-| Service lifecycle | Partial | Descriptors, dry-run/apply files, ownership-safe backup/verify/uninstall/status and explicit platform registration/unregistration commands; actual OS mutation remains `--apply`-gated and platform-specific. |
-| Release | Partial | Cross-builds, SHA-256 manifest/verify, provenance/SBOM metadata and Ed25519 sign/verify primitives; trusted key distribution/CI attestation remains partial. |
-| Admin API | Partial | Loopback-first bearer-gated config/reload/accounts/stats/activity/plugin/MCP surfaces; reload reports restart-required. |
+| Gemini `generateContent` | Supported | Unary text, multimodal (`image`/`audio`/`video`/`document`), `parametersJsonSchema`, schema normalization, `toolConfig`, `system_instruction`, `FunctionResponse` turn ordering, `thoughtSignature`, and `ThinkingConfig`. |
+| Gemini `countTokens` | Partial | Deterministic local estimate supporting both `systemInstruction` and `system_instruction`, not a remote provider tokenizer result. |
+| Gemini `streamGenerateContent` | Supported | Text, thinking (`thought: true`), fragmented OpenAI `tool_calls` accumulation into complete `functionCall` parts with `thoughtSignature`, `usageMetadata`, terminal `STOP`, flush, and cancellation. |
+| OpenAI Chat Completions | Supported | Unary and SSE text/tool/thinking/usage/error events, multimodal image serialization, tool history repair, and effort clamping. |
+| Anthropic Messages | Supported | Unary blocks/thinking/tool_use/tool_result/multimodal/cache-control and SSE text/thinking/error lifecycle. |
+| OpenAI Responses | Supported | Unary and `response.*` SSE including reasoning items, citations, refusal handling, and token details. |
+| Kiro event stream | Supported | Explicit adapter, AWS CRC framing, text/thinking/tool/usage/done/error mapping, pool token resolution, and cancellation. |
+| SSE/event lifecycle | Supported | Bounded channels, terminal de-duplication, incomplete errors, flush, cancellation, and stream-safe fallback. |
+| Local runtime discovery | Supported | Concurrent loopback probe for Ollama (`/v1/models` + `/api/tags`), LM Studio, vLLM, and llama.cpp with `--add` and `--sync`. |
+| Provider presets | Supported | 19 built-in cloud and local presets via CLI (`presets`) and Studio UI (`GET /api/v1/presets`, `POST /api/v1/providers/from-preset`). |
+| Antigravity CLI/Hub/App/IDE sync | Supported | Dry-run/apply/remove across `cli`, `hub`, `app`, `ide`, `gateway`, and `all` targets; `gemini-api://http://...` + `agy >= 1.5.30` format; Windows `HKCU\Environment` lifecycle + `launch-antigravity.cmd`; `UnlockOrchestrator`; JSONC preservation, lock, atomic write, backup, and `doctor`/`verify`/`agy` CLI checks. Desktop binary/asar patching remains intentionally disabled. |
+| OAuth/account pools | Supported | Multi-account pool (`fill-first`, `round-robin`, sticky window, 429 cooldown failover, quota headers), PKCE/OIDC/JWKS, single-flight refresh, Windows DPAPI, AES-GCM encrypted file store, and explicit opt-in JSON import. |
+| Cloud Code/AICode | Supported | Single-port HTTP + loopback TLS/HTTP2 multiplexer (`WrapLoopbackTLSMux`), Daily -> Prod fallback, allowlisted credential forwarding, `fetchAvailableModels` map-schema injection, `listExperiments` & `v1alpha:fetchConfig` role injection, and synthetic thought-signature sanitization without binary hooking. |
+| Studio | Supported | Shared `internal/studioassets` 5-tab SPA (`Models`, `Usage`, `Connect`, `More`, `Advanced`) served on `/studio` and as Luna Studio Sidecar (`ui.html`), with Antigravity Light/Dark/Auto CSS tokens, bilingual `EN \| VI`, SVG traffic charts, confirmation modals, `Save & Apply`, redacted config transfer, and optional Bearer token. |
+| MCP | Supported | Bounded stdio JSON-RPC and admin-gated HTTP read-only bridge exposing `arg_luna_*` and `byom_*` aliases (`status`, `stats`, `routes`). |
+| Plugin | Supported | Official Antigravity plugin & sidecar bundle (`sidecars/luna_studio/{sidecar.json,main.mjs,ui.html}`, `mcp_config.json`, `README.md`, `rules/arg-luna.md`, `skills/arg-luna-gateway/SKILL.md`), default install under `~/.gemini/config/plugins/arg-luna` and registration in `~/.gemini/config/config.json`, atomic rollback-safe installer, symlink/path safety, hashed manifest, and tamper/missing status. |
+| Service lifecycle | Supported | Cross-platform user startup descriptors (hidden Windows Startup `arg-luna.vbs`, macOS LaunchAgent, Linux `systemd --user` unit), dry-run/apply files, ownership-safe backup/verify/uninstall/status, and `install` / `uninstall` CLI lifecycle. |
+| Release & updates | Supported | Prebuilt installers (`get.ps1`, `get.sh`) with fail-closed SHA-256 verification, 3-OS CI matrix, GitHub Release workflow, cached update checker (`update` CLI & Studio), provenance/SBOM metadata, and Ed25519 signing primitives. |
+| Admin API | Supported | Loopback-first with CSRF Origin guard (or Bearer-gated when `ARG_LUNA_ADMIN_TOKEN` / `ARG_LUNA_REQUIRE_ADMIN_TOKEN=1` is set) plus live router/account hot-reload. |

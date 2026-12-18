@@ -21,29 +21,43 @@ type target struct {
 }
 
 type Router struct {
-	mu            sync.RWMutex
-	targets       map[string][]target
-	defaultModel  string
-	fallback      bool
-	fallbackOrder []string
-	maxRetries    int
-	sem           chan struct{}
-	muRate        sync.Mutex
-	rateWindow    time.Time
-	rateCount     int
-	maxRPM        int
+	mu               sync.RWMutex
+	targets          map[string][]target
+	qualifiedTargets map[string][]target
+	defaultModel     string
+	fallback         bool
+	fallbackOrder    []string
+	maxRetries       int
+	sem              chan struct{}
+	muRate           sync.Mutex
+	rateWindow       time.Time
+	rateCount        int
+	maxRPM           int
 }
 
 func New(cfg config.Config) (*Router, error) {
+	return NewWithAuth(cfg, nil)
+}
+
+func NewWithAuth(cfg config.Config, authHook *provider.AuthHook) (*Router, error) {
 	maxConcurrent := cfg.Guardrails.MaxConcurrent
 	if maxConcurrent <= 0 {
 		maxConcurrent = 16
 	}
-	r := &Router{targets: map[string][]target{}, defaultModel: cfg.Routing.DefaultModel, fallback: cfg.Routing.FallbackEnabled, fallbackOrder: append([]string(nil), cfg.Routing.FallbackOrder...), maxRetries: cfg.Guardrails.MaxRetries, sem: make(chan struct{}, maxConcurrent), maxRPM: cfg.Guardrails.MaxRequestsPerMinute}
+	r := &Router{
+		targets:          map[string][]target{},
+		qualifiedTargets: map[string][]target{},
+		defaultModel:     cfg.Routing.DefaultModel,
+		fallback:         cfg.Routing.FallbackEnabled,
+		fallbackOrder:    append([]string(nil), cfg.Routing.FallbackOrder...),
+		maxRetries:       cfg.Guardrails.MaxRetries,
+		sem:              make(chan struct{}, maxConcurrent),
+		maxRPM:           cfg.Guardrails.MaxRequestsPerMinute,
+	}
 	if r.maxRetries < 0 {
 		r.maxRetries = 0
 	}
-	factory := provider.Factory{}
+	factory := provider.Factory{Auth: authHook}
 	breakers := map[string]*breaker{}
 	for _, pc := range cfg.Providers {
 		if !pc.Enabled {
@@ -64,17 +78,75 @@ func New(cfg config.Config) (*Router, error) {
 			if m.Alias != "" {
 				name = m.Alias
 			}
-			r.targets[name] = append(r.targets[name], target{model: m.ID, p: p, b: breakers[pc.ID]})
+			t := target{model: m.ID, p: p, b: breakers[pc.ID]}
+			r.targets[name] = append(r.targets[name], t)
+			r.qualifiedTargets[pc.ID+"/"+m.ID] = append(r.qualifiedTargets[pc.ID+"/"+m.ID], t)
+			if m.Alias != "" && m.Alias != m.ID {
+				r.qualifiedTargets[pc.ID+"/"+m.Alias] = append(r.qualifiedTargets[pc.ID+"/"+m.Alias], t)
+			}
 		}
+	}
+	bindSlot := func(alias, targetName string) {
+		if alias == "" || targetName == "" {
+			return
+		}
+		if ts := r.targets[targetName]; len(ts) > 0 {
+			r.targets[alias] = append(r.targets[alias], ts...)
+		} else if ts := r.qualifiedTargets[targetName]; len(ts) > 0 {
+			r.targets[alias] = append(r.targets[alias], ts...)
+		}
+	}
+	bindSlot("luna-orchestrator", cfg.Antigravity.OrchestratorModel)
+	bindSlot("orchestrator", cfg.Antigravity.OrchestratorModel)
+	bindSlot("luna-executor", cfg.Antigravity.ExecutorModel)
+	bindSlot("executor", cfg.Antigravity.ExecutorModel)
+	bindSlot("luna-swarm", cfg.Antigravity.SwarmModel)
+	bindSlot("swarm", cfg.Antigravity.SwarmModel)
+	for role, targetName := range cfg.Antigravity.SubagentModels {
+		cleanRole := strings.ToLower(strings.TrimSpace(role))
+		if cleanRole == "" {
+			continue
+		}
+		bindSlot("luna-subagent-"+cleanRole, targetName)
+		bindSlot("subagent:"+cleanRole, targetName)
 	}
 	return r, nil
 }
 
+// ParseModelSpec normalizes Antigravity wire prefixes ("models/", "arg-luna/",
+// "byom/") and extracts an optional thinking effort suffix ("@minimal",
+// "@low", "@medium", "@high", "@xhigh", "@max", "@ultra").
+func ParseModelSpec(raw string) (model string, effort string) {
+	s := strings.TrimSpace(raw)
+	for {
+		switch {
+		case strings.HasPrefix(s, "models/"):
+			s = strings.TrimPrefix(s, "models/")
+		case strings.HasPrefix(s, "arg-luna/"):
+			s = strings.TrimPrefix(s, "arg-luna/")
+		case strings.HasPrefix(s, "byom/"):
+			s = strings.TrimPrefix(s, "byom/")
+		default:
+			goto donePrefix
+		}
+	}
+donePrefix:
+	if idx := strings.LastIndex(s, "@"); idx > 0 {
+		cand := strings.ToLower(strings.TrimSpace(s[idx+1:]))
+		switch cand {
+		case "minimal", "low", "medium", "high", "xhigh", "max", "ultra":
+			return s[:idx], cand
+		}
+	}
+	return s, ""
+}
+
 func (r *Router) ResolveModel(model string) string {
-	if model == "" {
+	clean, _ := ParseModelSpec(model)
+	if clean == "" {
 		return r.defaultModel
 	}
-	return model
+	return clean
 }
 
 func (r *Router) acquire(ctx context.Context) error {
@@ -107,11 +179,18 @@ func (r *Router) candidates(model string) []target {
 	seen := map[string]bool{}
 	out := make([]target, 0)
 	add := func(name string) {
+		name, _ = ParseModelSpec(name)
 		if name == "" || seen[name] {
 			return
 		}
 		seen[name] = true
-		out = append(out, r.targets[name]...)
+		if ts := r.targets[name]; len(ts) > 0 {
+			out = append(out, ts...)
+			return
+		}
+		if ts := r.qualifiedTargets[name]; len(ts) > 0 {
+			out = append(out, ts...)
+		}
 	}
 	add(model)
 	if r.fallback {
@@ -212,4 +291,47 @@ func (r *Router) Status() map[string]string {
 		}
 	}
 	return out
+}
+
+// ResetBreakers closes and clears failure counters on every route circuit breaker.
+func (r *Router) ResetBreakers() int {
+	if r == nil {
+		return 0
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	seen := map[*breaker]bool{}
+	reset := 0
+	for _, ts := range r.targets {
+		for _, t := range ts {
+			if t.b != nil && !seen[t.b] {
+				seen[t.b] = true
+				t.b.success()
+				reset++
+			}
+		}
+	}
+	for _, ts := range r.qualifiedTargets {
+		for _, t := range ts {
+			if t.b != nil && !seen[t.b] {
+				seen[t.b] = true
+				t.b.success()
+				reset++
+			}
+		}
+	}
+	return reset
+}
+
+// ProviderFor returns the primary configured provider ID for model, or empty if unconfigured.
+func (r *Router) ProviderFor(model string) string {
+	if r == nil {
+		return ""
+	}
+	resolved := r.ResolveModel(model)
+	candidates := r.candidates(resolved)
+	if len(candidates) == 0 {
+		return ""
+	}
+	return candidates[0].p.ID()
 }

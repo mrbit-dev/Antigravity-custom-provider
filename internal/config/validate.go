@@ -38,6 +38,9 @@ func (c Config) Validate() error {
 	if c.Guardrails.BreakerCooldownSec < 1 || c.Guardrails.BreakerCooldownSec > 3600 {
 		return fmt.Errorf("breakerCooldownSec out of range")
 	}
+	if err := validateAccountPool(c.Accounts); err != nil {
+		return err
+	}
 	seen := map[string]bool{}
 	for _, p := range c.Providers {
 		if p.ID == "" || seen[p.ID] {
@@ -50,6 +53,58 @@ func (c Config) Validate() error {
 	}
 	return nil
 }
+
+func validateAccountPool(pool AccountPoolConfig) error {
+	switch pool.Strategy {
+	case "", "fill-first", "round-robin":
+	default:
+		return fmt.Errorf("unsupported account strategy %q", pool.Strategy)
+	}
+	if pool.StickySec < 0 || pool.StickySec > 86400 {
+		return fmt.Errorf("accounts.stickySec must be between 0 and 86400")
+	}
+	if pool.CooldownSec < 0 || pool.CooldownSec > 86400 {
+		return fmt.Errorf("accounts.cooldownSec must be between 0 and 86400")
+	}
+	switch pool.StorageBackend {
+	case "", "auto", "dpapi", "encrypted-file", "memory":
+	default:
+		return fmt.Errorf("unsupported accounts.storageBackend %q", pool.StorageBackend)
+	}
+	seenAccts := map[string]bool{}
+	for _, a := range pool.Accounts {
+		if strings.TrimSpace(a.ID) == "" || seenAccts[a.ID] {
+			return fmt.Errorf("account ids must be unique and non-empty")
+		}
+		if strings.TrimSpace(a.Provider) == "" {
+			return fmt.Errorf("account %s: provider is required", a.ID)
+		}
+		seenAccts[a.ID] = true
+	}
+	seenProfiles := map[string]bool{}
+	for _, prof := range pool.OAuthProfiles {
+		if strings.TrimSpace(prof.Name) == "" || seenProfiles[prof.Name] {
+			return fmt.Errorf("oauth profile names must be unique and non-empty")
+		}
+		seenProfiles[prof.Name] = true
+		if strings.TrimSpace(prof.ClientID) == "" || strings.TrimSpace(prof.RedirectURI) == "" {
+			return fmt.Errorf("oauth profile %s: clientID and redirectURI are required", prof.Name)
+		}
+		if err := ValidateBaseURL(prof.Authorization); err != nil {
+			return fmt.Errorf("oauth profile %s authorization: %w", prof.Name, err)
+		}
+		if err := ValidateBaseURL(prof.Token); err != nil {
+			return fmt.Errorf("oauth profile %s token: %w", prof.Name, err)
+		}
+		if prof.JWKS != "" {
+			if err := ValidateBaseURL(prof.JWKS); err != nil {
+				return fmt.Errorf("oauth profile %s jwks: %w", prof.Name, err)
+			}
+		}
+	}
+	return nil
+}
+
 func ValidateBaseURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme == "" || u.Host == "" {

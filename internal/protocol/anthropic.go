@@ -3,6 +3,7 @@ package protocol
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 type AnthropicRequest struct {
@@ -53,14 +54,17 @@ type AnthropicTool struct {
 }
 
 type AnthropicContent struct {
-	Type      string         `json:"type"`
-	Text      string         `json:"text,omitempty"`
-	ID        string         `json:"id,omitempty"`
-	Name      string         `json:"name,omitempty"`
-	Input     map[string]any `json:"input,omitempty"`
-	ToolUseID string         `json:"tool_use_id,omitempty"`
-	Content   any            `json:"content,omitempty"`
-	Source    map[string]any `json:"source,omitempty"`
+	Type         string         `json:"type"`
+	Text         string         `json:"text,omitempty"`
+	Thinking     string         `json:"thinking,omitempty"`
+	Signature    string         `json:"signature,omitempty"`
+	ID           string         `json:"id,omitempty"`
+	Name         string         `json:"name,omitempty"`
+	Input        map[string]any `json:"input,omitempty"`
+	ToolUseID    string         `json:"tool_use_id,omitempty"`
+	Content      any            `json:"content,omitempty"`
+	Source       map[string]any `json:"source,omitempty"`
+	CacheControl map[string]any `json:"cache_control,omitempty"`
 }
 
 type AnthropicResponse struct {
@@ -74,8 +78,10 @@ type AnthropicResponse struct {
 }
 
 type AnthropicUsage struct {
-	InputTokens  int `json:"input_tokens"`
-	OutputTokens int `json:"output_tokens"`
+	InputTokens              int `json:"input_tokens"`
+	OutputTokens             int `json:"output_tokens"`
+	CacheCreationInputTokens int `json:"cache_creation_input_tokens,omitempty"`
+	CacheReadInputTokens     int `json:"cache_read_input_tokens,omitempty"`
 }
 
 func FromAnthropicRequest(in AnthropicRequest) (ChatRequest, error) {
@@ -94,22 +100,60 @@ func FromAnthropicRequest(in AnthropicRequest) (ChatRequest, error) {
 		} else if err := json.Unmarshal(in.System, &blocks); err != nil {
 			return r, fmt.Errorf("invalid system content: %w", err)
 		}
-		r.Messages = append(r.Messages, anthropicBlocksToMessage("system", blocks))
+		r.Messages = append(r.Messages, anthropicBlocksToMessages("system", blocks)...)
 	}
 	for _, m := range in.Messages {
-		r.Messages = append(r.Messages, anthropicBlocksToMessage(m.Role, m.Content))
+		r.Messages = append(r.Messages, anthropicBlocksToMessages(m.Role, m.Content)...)
 	}
 	return r, validateChatRequest(r)
 }
 
-func anthropicBlocksToMessage(role string, blocks []AnthropicContent) Message {
+func extractAnthropicToolResultText(content any) string {
+	switch v := content.(type) {
+	case string:
+		return v
+	case []any:
+		var parts []string
+		for _, item := range v {
+			if obj, ok := item.(map[string]any); ok {
+				if txt, ok := obj["text"].(string); ok && txt != "" {
+					parts = append(parts, txt)
+					continue
+				}
+			}
+			if raw, err := json.Marshal(item); err == nil {
+				parts = append(parts, string(raw))
+			}
+		}
+		return strings.Join(parts, "\n")
+	case nil:
+		return "{}"
+	default:
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return "{}"
+		}
+		return string(raw)
+	}
+}
+
+func anthropicBlocksToMessages(role string, blocks []AnthropicContent) []Message {
 	m := Message{Role: role}
+	var toolMsgs []Message
 	for _, b := range blocks {
 		switch b.Type {
 		case "text":
-			m.Content = append(m.Content, ContentPart{Type: "text", Text: b.Text})
-		case "image":
-			m.Content = append(m.Content, ContentPart{Type: "image", Source: b.Source})
+			m.Content = append(m.Content, ContentPart{Type: "text", Text: b.Text, CacheControl: b.CacheControl})
+		case "thinking":
+			text := b.Thinking
+			if text == "" {
+				text = b.Text
+			}
+			m.Content = append(m.Content, ContentPart{Type: "thinking", Text: text, ThoughtSignature: b.Signature, CacheControl: b.CacheControl})
+		case "image", "document":
+			mimeType, _ := b.Source["media_type"].(string)
+			data, _ := b.Source["data"].(string)
+			m.Content = append(m.Content, ContentPart{Type: b.Type, MimeType: mimeType, Data: data, Source: b.Source, CacheControl: b.CacheControl})
 		case "tool_use":
 			call := ToolCall{ID: b.ID, Type: "function"}
 			call.Function.Name, _ = b.Input["name"].(string)
@@ -117,20 +161,38 @@ func anthropicBlocksToMessage(role string, blocks []AnthropicContent) Message {
 				call.Function.Name = b.Name
 			}
 			args, _ := json.Marshal(b.Input)
-			call.Function.Arguments = string(args)
+			call.Function.Arguments = normalizeJSONArgs(string(args))
 			m.ToolCalls = append(m.ToolCalls, call)
 		case "tool_result":
-			m.ToolCallID = b.ToolUseID
-			if text, ok := b.Content.(string); ok {
-				m.Content = append(m.Content, ContentPart{Type: "text", Text: text})
-			}
+			toolMsgs = append(toolMsgs, Message{
+				Role:       "tool",
+				ToolCallID: b.ToolUseID,
+				Content:    []ContentPart{{Type: "text", Text: extractAnthropicToolResultText(b.Content), CacheControl: b.CacheControl}},
+			})
 		}
 	}
-	return m
+	var out []Message
+	if len(m.Content) > 0 || len(m.ToolCalls) > 0 {
+		out = append(out, m)
+	}
+	out = append(out, toolMsgs...)
+	if len(out) == 0 {
+		out = append(out, m)
+	}
+	return out
 }
 
 func FromAnthropic(data AnthropicResponse) (ChatResponse, error) {
-	r := ChatResponse{ID: data.ID, Model: data.Model, Usage: Usage{InputTokens: data.Usage.InputTokens, OutputTokens: data.Usage.OutputTokens}}
+	r := ChatResponse{
+		ID:    data.ID,
+		Model: data.Model,
+		Usage: Usage{
+			InputTokens:         data.Usage.InputTokens,
+			OutputTokens:        data.Usage.OutputTokens,
+			CachedTokens:        data.Usage.CacheReadInputTokens,
+			CacheCreationTokens: data.Usage.CacheCreationInputTokens,
+		},
+	}
 	choice := Choice{Index: 0, Message: Message{Role: "assistant"}, FinishReason: data.StopReason}
 	for _, c := range data.Content {
 		switch c.Type {
@@ -143,7 +205,11 @@ func FromAnthropic(data AnthropicResponse) (ChatResponse, error) {
 			call.Function.Arguments = string(args)
 			choice.Message.ToolCalls = append(choice.Message.ToolCalls, call)
 		case "thinking":
-			choice.Message.Content = append(choice.Message.Content, ContentPart{Type: "thinking", Text: c.Text})
+			text := c.Thinking
+			if text == "" {
+				text = c.Text
+			}
+			choice.Message.Content = append(choice.Message.Content, ContentPart{Type: "thinking", Text: text, ThoughtSignature: c.Signature})
 		}
 	}
 	if len(choice.Message.Content) == 0 && len(choice.Message.ToolCalls) == 0 {
@@ -155,13 +221,27 @@ func FromAnthropic(data AnthropicResponse) (ChatResponse, error) {
 }
 
 func ToAnthropicResponse(r ChatResponse) AnthropicResponse {
-	out := AnthropicResponse{ID: r.ID, Type: "message", Role: "assistant", Model: r.Model, Usage: AnthropicUsage{InputTokens: r.Usage.InputTokens, OutputTokens: r.Usage.OutputTokens}}
+	out := AnthropicResponse{
+		ID:    r.ID,
+		Type:  "message",
+		Role:  "assistant",
+		Model: r.Model,
+		Usage: AnthropicUsage{
+			InputTokens:              r.Usage.InputTokens,
+			OutputTokens:             r.Usage.OutputTokens,
+			CacheCreationInputTokens: r.Usage.CacheCreationTokens,
+			CacheReadInputTokens:     r.Usage.CachedTokens,
+		},
+	}
 	if len(r.Choices) > 0 {
 		out.StopReason = r.Choices[0].FinishReason
 	}
 	for _, choice := range r.Choices {
 		for _, p := range choice.Message.Content {
-			if p.Type == "text" {
+			switch p.Type {
+			case "thinking":
+				out.Content = append(out.Content, AnthropicContent{Type: "thinking", Thinking: p.Text, Signature: p.ThoughtSignature})
+			case "text":
 				out.Content = append(out.Content, AnthropicContent{Type: "text", Text: p.Text})
 			}
 		}

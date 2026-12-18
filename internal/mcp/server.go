@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"arg-luna/internal/buildinfo"
 	"arg-luna/internal/config"
 	"bufio"
 	"encoding/json"
@@ -61,13 +62,20 @@ func HandleRequest(req Request, cfg config.Config) Response {
 	}
 	switch req.Method {
 	case "initialize":
-		r.Result = map[string]any{"protocolVersion": "2024-11-05", "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]string{"name": "arg-luna", "version": "0.1.0"}}
+		r.Result = map[string]any{"protocolVersion": "2024-11-05", "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]string{"name": "arg-luna", "version": buildinfo.Version}}
 	case "notifications/initialized":
 		r.Result = map[string]any{}
 	case "ping":
 		r.Result = map[string]any{}
 	case "tools/list":
-		r.Result = map[string]any{"tools": []any{map[string]any{"name": "arg_luna_status", "description": "Read-only gateway status", "inputSchema": map[string]any{"type": "object"}}, map[string]any{"name": "arg_luna_stats", "description": "Read-only gateway statistics", "inputSchema": map[string]any{"type": "object"}}, map[string]any{"name": "arg_luna_routes", "description": "Read-only configured model routes", "inputSchema": map[string]any{"type": "object"}}}}
+		r.Result = map[string]any{"tools": []any{
+			map[string]any{"name": "arg_luna_status", "description": "Read-only gateway status", "inputSchema": map[string]any{"type": "object"}},
+			map[string]any{"name": "arg_luna_stats", "description": "Read-only gateway statistics", "inputSchema": map[string]any{"type": "object"}},
+			map[string]any{"name": "arg_luna_routes", "description": "Read-only configured model routes", "inputSchema": map[string]any{"type": "object"}},
+			map[string]any{"name": "byom_status", "description": "Compatibility alias for arg_luna_status", "inputSchema": map[string]any{"type": "object"}},
+			map[string]any{"name": "byom_stats", "description": "Compatibility alias for arg_luna_stats", "inputSchema": map[string]any{"type": "object"}},
+			map[string]any{"name": "byom_routes", "description": "Compatibility alias for arg_luna_routes", "inputSchema": map[string]any{"type": "object"}},
+		}}
 	case "tools/call":
 		r.Result = callTool(req.Params, cfg)
 	default:
@@ -90,11 +98,11 @@ func callTool(p map[string]any, c config.Config) map[string]any {
 	name, _ := p["name"].(string)
 	var text string
 	switch name {
-	case "arg_luna_status":
+	case "arg_luna_status", "byom_status":
 		text = fmt.Sprintf("service=arg-luna providers=%d host=%s port=%d", len(c.Providers), c.Server.Host, c.Server.Port)
-	case "arg_luna_stats":
+	case "arg_luna_stats", "byom_stats":
 		text = fmt.Sprintf("providers=%d enabled=%d", len(c.Providers), enabledProviders(c))
-	case "arg_luna_routes":
+	case "arg_luna_routes", "byom_routes":
 		var routes []string
 		for _, pc := range c.Providers {
 			if !pc.Enabled {

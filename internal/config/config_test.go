@@ -37,3 +37,26 @@ func TestValidateRejectsRemoteHTTP(t *testing.T) {
 		t.Fatal("expected remote HTTP rejection")
 	}
 }
+
+func TestValidateAccountPoolAndAntigravity(t *testing.T) {
+	c := Default()
+	c.Accounts.Strategy = "round-robin"
+	c.Accounts.StickySec = 30
+	c.Accounts.Accounts = []AccountMetadata{
+		{ID: "acct-1", Provider: "openai", Email: "a@example.test", Plan: "pro", Enabled: true, TokenStoreKey: "acct-1"},
+	}
+	c.Antigravity = AntigravityConfig{
+		OrchestratorModel: "gpt-4.1",
+		ExecutorModel:     "claude-sonnet-4",
+		SwarmModel:        "deepseek-chat",
+		EnableRoleMapping: true,
+	}
+	if err := c.Normalize().Validate(); err != nil {
+		t.Fatalf("expected valid config: %v", err)
+	}
+
+	c.Accounts.Strategy = "invalid"
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected invalid account strategy error")
+	}
+}

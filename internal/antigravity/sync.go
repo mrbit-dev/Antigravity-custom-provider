@@ -2,25 +2,33 @@ package antigravity
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"arg-luna/internal/config"
 )
 
-const defaultOwnedPrefix = "gemini-api://127.0.0.1:24180/models/"
+const (
+	defaultOwnedPrefix       = "gemini-api://http://127.0.0.1:24180/models/"
+	defaultLegacyOwnedPrefix = "gemini-api://127.0.0.1:24180/models/"
+)
 
 type SyncOptions struct {
-	Path        string
-	DryRun      bool
-	Remove      bool
-	Backup      bool
-	LockTimeout time.Duration
+	Path         string
+	DryRun       bool
+	Remove       bool
+	Backup       bool
+	LockTimeout  time.Duration
+	ObjectFormat *bool
 }
 
 type SyncResult struct {
@@ -36,36 +44,197 @@ func DefaultSettingsPath() string {
 }
 
 func ownedPrefix(cfg config.Config) string {
-	host := cfg.Server.Host
+	host := strings.TrimSpace(cfg.Server.Host)
 	if host == "" {
 		host = "127.0.0.1"
 	}
-	return fmt.Sprintf("gemini-api://%s:%d/models/", host, cfg.Server.Port)
+	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
+		host = "[" + host + "]"
+	}
+	port := cfg.Server.Port
+	if port == 0 {
+		port = 24180
+	}
+	return fmt.Sprintf("gemini-api://http://%s:%d/models/", host, port)
+}
+
+func legacyOwnedPrefix(cfg config.Config) string {
+	host := strings.TrimSpace(cfg.Server.Host)
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
+		host = "[" + host + "]"
+	}
+	port := cfg.Server.Port
+	if port == 0 {
+		port = 24180
+	}
+	return fmt.Sprintf("gemini-api://%s:%d/models/", host, port)
 }
 
 func isOwnedModel(name string, cfg config.Config) bool {
-	return strings.HasPrefix(name, ownedPrefix(cfg)) || strings.HasPrefix(name, defaultOwnedPrefix)
+	return strings.HasPrefix(name, ownedPrefix(cfg)) ||
+		strings.HasPrefix(name, legacyOwnedPrefix(cfg)) ||
+		strings.HasPrefix(name, defaultOwnedPrefix) ||
+		strings.HasPrefix(name, defaultLegacyOwnedPrefix)
+}
+
+// ParseAgyUsesObjectFormat returns true when version text represents agy CLI >= 1.5.30.
+func ParseAgyUsesObjectFormat(versionOut string) (objectFormat bool, ok bool) {
+	fields := strings.Fields(versionOut)
+	for _, f := range fields {
+		clean := strings.TrimPrefix(strings.TrimSpace(f), "v")
+		if idx := strings.IndexAny(clean, "-+"); idx > 0 {
+			clean = clean[:idx]
+		}
+		parts := strings.Split(clean, ".")
+		if len(parts) < 3 {
+			continue
+		}
+		maj, err1 := strconv.Atoi(parts[0])
+		min, err2 := strconv.Atoi(parts[1])
+		pat, err3 := strconv.Atoi(parts[2])
+		if err1 != nil || err2 != nil || err3 != nil {
+			continue
+		}
+		if maj > 1 {
+			return true, true
+		}
+		if maj < 1 {
+			return false, true
+		}
+		if min > 5 {
+			return true, true
+		}
+		if min < 5 {
+			return false, true
+		}
+		return pat >= 30, true
+	}
+	return false, false
+}
+
+var probeAgyVersion = func() string {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "agy", "--version").Output()
+	if err != nil {
+		return ""
+	}
+	return string(out)
+}
+
+func resolveObjectFormat(opts SyncOptions, existingRaw any) bool {
+	if opts.ObjectFormat != nil {
+		return *opts.ObjectFormat
+	}
+	if useObj, ok := ParseAgyUsesObjectFormat(probeAgyVersion()); ok {
+		return useObj
+	}
+	if _, isMap := existingRaw.(map[string]any); isMap {
+		return true
+	}
+	return false
 }
 
 func BuildModels(cfg config.Config) []map[string]any {
 	prefix := ownedPrefix(cfg)
 	var out []map[string]any
+	seen := map[string]bool{}
+	appendEntry := func(id, label string, supportsTools bool) {
+		if id == "" || seen[id] {
+			return
+		}
+		seen[id] = true
+		entry := map[string]any{"modelName": prefix + id, "label": label}
+		if supportsTools {
+			entry["supportsTools"] = true
+		}
+		out = append(out, entry)
+	}
 	for _, p := range cfg.Providers {
 		if !p.Enabled {
 			continue
 		}
 		for _, m := range p.Models {
-			if !m.Enabled {
+			if !m.Enabled || m.Hidden {
 				continue
 			}
 			id := m.ID
 			if m.Alias != "" {
 				id = m.Alias
 			}
-			out = append(out, map[string]any{"modelName": prefix + id, "label": "Luna " + id})
+			appendEntry(id, "Luna "+id, m.SupportsTools)
+		}
+	}
+	if cfg.Antigravity.OrchestratorModel != "" {
+		appendEntry("luna-orchestrator", "Luna Orchestrator ("+cfg.Antigravity.OrchestratorModel+")", true)
+	}
+	if cfg.Antigravity.ExecutorModel != "" {
+		appendEntry("luna-executor", "Luna Executor ("+cfg.Antigravity.ExecutorModel+")", true)
+	}
+	if cfg.Antigravity.SwarmModel != "" {
+		appendEntry("luna-swarm", "Luna Swarm ("+cfg.Antigravity.SwarmModel+")", true)
+	}
+	if len(cfg.Antigravity.SubagentModels) > 0 {
+		roles := make([]string, 0, len(cfg.Antigravity.SubagentModels))
+		for role := range cfg.Antigravity.SubagentModels {
+			roles = append(roles, role)
+		}
+		sort.Strings(roles)
+		for _, role := range roles {
+			target := cfg.Antigravity.SubagentModels[role]
+			cleanRole := strings.ToLower(strings.TrimSpace(role))
+			if cleanRole == "" || target == "" {
+				continue
+			}
+			appendEntry("luna-subagent-"+cleanRole, "Luna Subagent "+cleanRole+" ("+target+")", true)
 		}
 	}
 	return out
+}
+
+func extractUnownedCustomModels(rawCustom any, cfg config.Config) []map[string]any {
+	var unowned []map[string]any
+	switch v := rawCustom.(type) {
+	case []any:
+		for _, item := range v {
+			m, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			name, _ := m["modelName"].(string)
+			if !isOwnedModel(name, cfg) {
+				unowned = append(unowned, m)
+			}
+		}
+	case map[string]any:
+		keys := make([]string, 0, len(v))
+		for k := range v {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			m, ok := v[k].(map[string]any)
+			if !ok {
+				continue
+			}
+			name, _ := m["modelName"].(string)
+			if isOwnedModel(name, cfg) {
+				continue
+			}
+			cloned := make(map[string]any, len(m)+1)
+			for ek, ev := range m {
+				cloned[ek] = ev
+			}
+			if _, hasLabel := cloned["label"]; !hasLabel {
+				cloned["label"] = k
+			}
+			unowned = append(unowned, cloned)
+		}
+	}
+	return unowned
 }
 
 func Sync(cfg config.Config, opts SyncOptions) (SyncResult, error) {
@@ -101,37 +270,55 @@ func Sync(cfg config.Config, opts SyncOptions) (SyncResult, error) {
 	if cfgBlock == nil {
 		cfgBlock = map[string]any{}
 	}
-	old, _ := cfgBlock["customModels"].([]any)
-	var kept []any
-	for _, value := range old {
-		model, ok := value.(map[string]any)
-		if !ok {
-			continue
-		}
-		name, _ := model["modelName"].(string)
-		if !isOwnedModel(name, cfg) {
-			kept = append(kept, value)
-		}
-	}
+
+	rawCustom := cfgBlock["customModels"]
+	useObject := resolveObjectFormat(opts, rawCustom)
+	merged := extractUnownedCustomModels(rawCustom, cfg)
 	if !opts.Remove {
 		for _, model := range BuildModels(cfg) {
-			kept = append(kept, model)
+			merged = append(merged, model)
 			if name, ok := model["modelName"].(string); ok {
 				result.Models = append(result.Models, name)
 			}
 		}
 	}
-	if len(kept) == 0 {
+
+	var renderedCustom any
+	if len(merged) == 0 {
 		delete(cfgBlock, "customModels")
+	} else if useObject {
+		obj := make(map[string]any, len(merged))
+		for _, m := range merged {
+			label, _ := m["label"].(string)
+			if label == "" {
+				label, _ = m["modelName"].(string)
+			}
+			entry := make(map[string]any, len(m))
+			for k, v := range m {
+				if k == "label" {
+					continue
+				}
+				entry[k] = v
+			}
+			obj[label] = entry
+		}
+		cfgBlock["customModels"] = obj
+		renderedCustom = obj
 	} else {
-		cfgBlock["customModels"] = kept
+		arr := make([]any, len(merged))
+		for i, m := range merged {
+			arr[i] = m
+		}
+		cfgBlock["customModels"] = arr
+		renderedCustom = arr
 	}
+
 	if len(cfgBlock) == 0 {
 		delete(root, "customModelsConfig")
 	} else {
 		root["customModelsConfig"] = cfgBlock
 	}
-	newRaw, err := renderSettings(raw, root, kept)
+	newRaw, err := renderSettings(raw, root, renderedCustom)
 	if err != nil {
 		return result, err
 	}
@@ -170,9 +357,6 @@ func unmarshalSettings(raw []byte, dst *map[string]any) error {
 	return json.Unmarshal(clean, dst)
 }
 
-// stripJSONC accepts the comments and trailing commas emitted by common
-// settings.jsonc files. Writes remain canonical JSON until a comment-preserving
-// document writer is available; malformed or ambiguous input is rejected.
 func stripJSONC(raw []byte) ([]byte, error) {
 	var out strings.Builder
 	inString, escaped, lineComment, blockComment := false, false, false, false
@@ -242,6 +426,13 @@ func stripJSONC(raw []byte) ([]byte, error) {
 func acquireLock(path string, timeout time.Duration) (func(), error) {
 	if timeout <= 0 {
 		timeout = 5 * time.Second
+	}
+	dir := filepath.Dir(path)
+	if st, err := os.Lstat(dir); err == nil && st.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("refusing symlink settings directory")
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, fmt.Errorf("prepare settings lock directory: %w", err)
 	}
 	lockPath := path + ".arg-luna.lock"
 	deadline := time.Now().Add(timeout)

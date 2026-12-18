@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"arg-luna/internal/config"
 	"arg-luna/internal/protocol"
 	"context"
 	"encoding/json"
@@ -8,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestResponsesProviderUsesResponsesEndpoint(t *testing.T) {
@@ -52,5 +54,53 @@ func TestAnthropicProviderHeadersAndBody(t *testing.T) {
 	}
 	if !strings.Contains(body, "input_schema") && !strings.Contains(body, "messages") {
 		t.Fatalf("unexpected body %s", body)
+	}
+}
+
+func TestAuthHookResolvesAndReports429AndQuota(t *testing.T) {
+	var rateLimited string
+	var gotQuota int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("x-ratelimit-remaining-requests", "42")
+		if r.Header.Get("Authorization") == "Bearer tok-1" {
+			w.Header().Set("Retry-After", "5")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = w.Write([]byte(`{"error":"rate limited"}`))
+			return
+		}
+		json.NewEncoder(w).Encode(protocol.ChatResponse{ID: "c2", Model: "demo", Choices: []protocol.Choice{{Message: protocol.Message{Role: "assistant", Content: []protocol.ContentPart{{Type: "text", Text: "ok"}}}}}})
+	}))
+	defer srv.Close()
+
+	calls := 0
+	hook := &AuthHook{
+		Resolve: func(_ context.Context, providerID string) (string, string, bool) {
+			calls++
+			if calls == 1 {
+				return "acct-1", "tok-1", true
+			}
+			return "acct-2", "tok-2", true
+		},
+		OnRateLimit: func(accountID string, _ time.Duration) { rateLimited = accountID },
+		OnQuota:     func(_ string, rem *int64, _ time.Time) { gotQuota = *rem },
+	}
+	prov, err := (Factory{Auth: hook}).Build(config.ProviderConfig{
+		ID:      "openai",
+		API:     "openai",
+		BaseURL: srv.URL,
+		Enabled: true,
+	}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := prov.Complete(context.Background(), protocol.ChatRequest{Model: "demo", Messages: []protocol.Message{{Role: "user", Content: []protocol.ContentPart{{Type: "text", Text: "hi"}}}}}); err == nil {
+		t.Fatal("expected 429 error on first account")
+	}
+	if rateLimited != "acct-1" || gotQuota != 42 {
+		t.Fatalf("expected cooldown and quota update, got rateLimited=%q quota=%d", rateLimited, gotQuota)
+	}
+	resp, err := prov.Complete(context.Background(), protocol.ChatRequest{Model: "demo", Messages: []protocol.Message{{Role: "user", Content: []protocol.ContentPart{{Type: "text", Text: "hi"}}}}})
+	if err != nil || resp.Choices[0].Message.Content[0].Text != "ok" {
+		t.Fatalf("expected second account success: resp=%+v err=%v", resp, err)
 	}
 }

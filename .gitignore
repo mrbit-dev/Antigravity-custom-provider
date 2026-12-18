@@ -13,3 +13,6 @@ bin/
 
 # Local Claude planning/context
 .claude/
+
+# Local comparison report
+/sosanh.md

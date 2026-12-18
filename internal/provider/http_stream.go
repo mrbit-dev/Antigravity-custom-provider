@@ -17,6 +17,7 @@ type openAIChunk struct {
 			Role             string              `json:"role"`
 			Content          string              `json:"content"`
 			ReasoningContent string              `json:"reasoning_content,omitempty"`
+			Reasoning        string              `json:"reasoning,omitempty"`
 			ToolCalls        []protocol.ToolCall `json:"tool_calls"`
 		} `json:"delta"`
 		FinishReason string `json:"finish_reason"`
@@ -29,6 +30,7 @@ type anthropicStreamEvent struct {
 	Delta struct {
 		Type        string `json:"type"`
 		Text        string `json:"text,omitempty"`
+		Thinking    string `json:"thinking,omitempty"`
 		StopReason  string `json:"stop_reason,omitempty"`
 		PartialJSON string `json:"partial_json,omitempty"`
 	} `json:"delta,omitempty"`
@@ -42,6 +44,7 @@ type anthropicStreamEvent struct {
 }
 
 func (p *HTTPProvider) Stream(ctx context.Context, req protocol.ChatRequest) (Stream, error) {
+	req.Stream = true
 	var body any
 	switch p.api {
 	case "anthropic":
@@ -63,19 +66,21 @@ func (p *HTTPProvider) Stream(ctx context.Context, req protocol.ChatRequest) (St
 	}
 	hreq.Header.Set("Content-Type", "application/json")
 	hreq.Header.Set("Accept", "text/event-stream")
+	accountID, key := p.auth.resolveKey(streamCtx, p.id, p.apiKey)
 	if p.api == "anthropic" {
-		if p.apiKey != "" {
-			hreq.Header.Set("x-api-key", p.apiKey)
+		if key != "" {
+			hreq.Header.Set("x-api-key", key)
 		}
 		hreq.Header.Set("anthropic-version", "2023-06-01")
-	} else if p.apiKey != "" {
-		hreq.Header.Set("Authorization", "Bearer "+p.apiKey)
+	} else if key != "" {
+		hreq.Header.Set("Authorization", "Bearer "+key)
 	}
 	resp, err := p.client.Do(hreq)
 	if err != nil {
 		cancel()
 		return nil, err
 	}
+	p.auth.observeResponse(accountID, resp)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		defer cancel()
 		defer resp.Body.Close()
@@ -106,17 +111,25 @@ func (p *HTTPProvider) Stream(ctx context.Context, req protocol.ChatRequest) (St
 			if string(frame.Data) == "[DONE]" {
 				return emit(protocol.StreamEvent{Kind: protocol.EventDone})
 			}
-			var event protocol.StreamEvent
+			var events []protocol.StreamEvent
 			switch p.api {
 			case "anthropic":
-				event = anthropicEvent(frame)
+				if ev := anthropicEvent(frame); ev.Kind != "" {
+					events = []protocol.StreamEvent{ev}
+				}
 			case "openai-responses":
-				event = responsesEvent(frame)
+				if ev := responsesEvent(frame); ev.Kind != "" {
+					events = []protocol.StreamEvent{ev}
+				}
 			default:
-				event = openAIEvent(frame)
+				events = openAIEvents(frame)
 			}
-			if event.Kind != "" {
-				return emit(event)
+			for _, ev := range events {
+				if ev.Kind != "" {
+					if err := emit(ev); err != nil {
+						return err
+					}
+				}
 			}
 			return nil
 		})
@@ -128,31 +141,40 @@ func (p *HTTPProvider) Stream(ctx context.Context, req protocol.ChatRequest) (St
 	}()
 	return es, nil
 }
-func openAIEvent(frame protocol.SSEFrame) protocol.StreamEvent {
+func openAIEvents(frame protocol.SSEFrame) []protocol.StreamEvent {
 	var c openAIChunk
 	if json.Unmarshal(frame.Data, &c) != nil {
-		return protocol.StreamEvent{}
+		return nil
 	}
 	if len(c.Choices) == 0 {
 		if c.Usage != nil {
-			return protocol.StreamEvent{Kind: protocol.EventUsage, Usage: c.Usage}
+			return []protocol.StreamEvent{{Kind: protocol.EventUsage, Usage: c.Usage}}
 		}
-		return protocol.StreamEvent{}
+		return nil
 	}
 	ch := c.Choices[0]
-	if ch.Delta.ReasoningContent != "" {
-		return protocol.StreamEvent{Kind: protocol.EventThinkingDelta, ID: c.ID, Index: ch.Index, Thinking: ch.Delta.ReasoningContent}
+	var out []protocol.StreamEvent
+	thinking := ch.Delta.ReasoningContent
+	if thinking == "" {
+		thinking = ch.Delta.Reasoning
+	}
+	if thinking != "" {
+		out = append(out, protocol.StreamEvent{Kind: protocol.EventThinkingDelta, ID: c.ID, Index: ch.Index, Thinking: thinking})
 	}
 	if ch.Delta.Content != "" {
-		return protocol.StreamEvent{Kind: protocol.EventTextDelta, ID: c.ID, Index: ch.Index, Text: ch.Delta.Content}
+		out = append(out, protocol.StreamEvent{Kind: protocol.EventTextDelta, ID: c.ID, Index: ch.Index, Text: ch.Delta.Content})
 	}
-	if len(ch.Delta.ToolCalls) > 0 {
-		return protocol.StreamEvent{Kind: protocol.EventToolCallDelta, ID: c.ID, Index: ch.Index, ToolCall: &ch.Delta.ToolCalls[0]}
+	for i := range ch.Delta.ToolCalls {
+		tc := ch.Delta.ToolCalls[i]
+		out = append(out, protocol.StreamEvent{Kind: protocol.EventToolCallDelta, ID: c.ID, Index: ch.Index, ToolCall: &tc})
+	}
+	if c.Usage != nil {
+		out = append(out, protocol.StreamEvent{Kind: protocol.EventUsage, Usage: c.Usage})
 	}
 	if ch.FinishReason != "" {
-		return protocol.StreamEvent{Kind: protocol.EventDone, ID: c.ID, Index: ch.Index, FinishReason: ch.FinishReason}
+		out = append(out, protocol.StreamEvent{Kind: protocol.EventDone, ID: c.ID, Index: ch.Index, FinishReason: ch.FinishReason})
 	}
-	return protocol.StreamEvent{}
+	return out
 }
 func anthropicEvent(frame protocol.SSEFrame) protocol.StreamEvent {
 	var e anthropicStreamEvent
@@ -163,8 +185,14 @@ func anthropicEvent(frame protocol.SSEFrame) protocol.StreamEvent {
 	case "message_start":
 		return protocol.StreamEvent{Kind: protocol.EventStart}
 	case "content_block_delta":
-		if e.Delta.Type == "thinking_delta" && e.Delta.Text != "" {
-			return protocol.StreamEvent{Kind: protocol.EventThinkingDelta, Index: e.Index, Thinking: e.Delta.Text}
+		if e.Delta.Type == "thinking_delta" {
+			thinking := e.Delta.Thinking
+			if thinking == "" {
+				thinking = e.Delta.Text
+			}
+			if thinking != "" {
+				return protocol.StreamEvent{Kind: protocol.EventThinkingDelta, Index: e.Index, Thinking: thinking}
+			}
 		}
 		if e.Delta.Text != "" {
 			return protocol.StreamEvent{Kind: protocol.EventTextDelta, Index: e.Index, Text: e.Delta.Text}

@@ -44,7 +44,8 @@ func (s *Server) mcpHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, mcp.Response{JSONRPC: "2.0", Error: &mcp.Error{Code: -32700, Message: "parse error"}})
 		return
 	}
-	resp := mcp.HandleRequest(req, s.cfg)
+	cfg, _ := s.current()
+	resp := mcp.HandleRequest(req, cfg)
 	if req.ID == nil {
 		w.WriteHeader(http.StatusNoContent)
 		return

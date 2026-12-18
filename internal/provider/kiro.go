@@ -20,6 +20,7 @@ type KiroProvider struct {
 	baseURL string
 	apiKey  string
 	client  *http.Client
+	auth    *AuthHook
 }
 
 type kiroRequest struct {
@@ -97,14 +98,16 @@ func (p *KiroProvider) Stream(ctx context.Context, req protocol.ChatRequest) (St
 	}
 	hreq.Header.Set("Content-Type", "application/json")
 	hreq.Header.Set("Accept", "application/vnd.amazon.eventstream")
-	if p.apiKey != "" {
-		hreq.Header.Set("Authorization", "Bearer "+p.apiKey)
+	accountID, key := p.auth.resolveKey(streamCtx, p.id, p.apiKey)
+	if key != "" {
+		hreq.Header.Set("Authorization", "Bearer "+key)
 	}
 	resp, err := p.client.Do(hreq)
 	if err != nil {
 		cancel()
 		return nil, err
 	}
+	p.auth.observeResponse(accountID, resp)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		defer cancel()
 		defer resp.Body.Close()

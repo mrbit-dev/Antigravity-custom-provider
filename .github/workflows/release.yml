@@ -1,0 +1,70 @@
+name: arg-luna-release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag or semver (e.g. v0.2.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Verify clean formatting, vet, and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "$(gofmt -l cmd internal)"
+          sh -n install.sh get.sh
+          go vet ./...
+          go test -race -count=1 ./...
+      - name: Build cross-platform artifacts and release metadata
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          ARG_LUNA_SIGNING_PRIVATE_KEY: ${{ secrets.ARG_LUNA_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if [ -n "${INPUT_VERSION}" ]; then
+            TAG="${INPUT_VERSION}"
+          fi
+          VER="${TAG#v}"
+          mkdir -p dist
+          for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            os=${target%/*}
+            arch=${target#*/}
+            ext=""
+            if [ "$os" = "windows" ]; then ext=".exe"; fi
+            GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=${VER} -X arg-luna/internal/buildinfo.Version=${VER}" -o "dist/arg-luna-${os}-${arch}${ext}" ./cmd/arg-luna
+          done
+          go run ./cmd/arg-luna release-metadata --dir=dist --version="${VER}"
+          go run ./cmd/arg-luna release-manifest --dir=dist --version="${VER}"
+          if [ -n "${ARG_LUNA_SIGNING_PRIVATE_KEY}" ]; then
+            go run ./cmd/arg-luna release-sign --dir=dist
+          fi
+          go run ./cmd/arg-luna release-verify --dir=dist
+          echo "RELEASE_TAG=${TAG}" >> "$GITHUB_ENV"
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" dist/* --clobber
+          else
+            gh release create "${RELEASE_TAG}" dist/* --title "arg-luna ${RELEASE_TAG}" --generate-notes
+          fi

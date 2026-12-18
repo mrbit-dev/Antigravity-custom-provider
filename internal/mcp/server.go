@@ -72,9 +72,6 @@ func HandleRequest(req Request, cfg config.Config) Response {
 			map[string]any{"name": "arg_luna_status", "description": "Read-only gateway status", "inputSchema": map[string]any{"type": "object"}},
 			map[string]any{"name": "arg_luna_stats", "description": "Read-only gateway statistics", "inputSchema": map[string]any{"type": "object"}},
 			map[string]any{"name": "arg_luna_routes", "description": "Read-only configured model routes", "inputSchema": map[string]any{"type": "object"}},
-			map[string]any{"name": "byom_status", "description": "Compatibility alias for arg_luna_status", "inputSchema": map[string]any{"type": "object"}},
-			map[string]any{"name": "byom_stats", "description": "Compatibility alias for arg_luna_stats", "inputSchema": map[string]any{"type": "object"}},
-			map[string]any{"name": "byom_routes", "description": "Compatibility alias for arg_luna_routes", "inputSchema": map[string]any{"type": "object"}},
 		}}
 	case "tools/call":
 		r.Result = callTool(req.Params, cfg)
@@ -98,11 +95,11 @@ func callTool(p map[string]any, c config.Config) map[string]any {
 	name, _ := p["name"].(string)
 	var text string
 	switch name {
-	case "arg_luna_status", "byom_status":
+	case "arg_luna_status":
 		text = fmt.Sprintf("service=arg-luna providers=%d host=%s port=%d", len(c.Providers), c.Server.Host, c.Server.Port)
-	case "arg_luna_stats", "byom_stats":
+	case "arg_luna_stats":
 		text = fmt.Sprintf("providers=%d enabled=%d", len(c.Providers), enabledProviders(c))
-	case "arg_luna_routes", "byom_routes":
+	case "arg_luna_routes":
 		var routes []string
 		for _, pc := range c.Providers {
 			if !pc.Enabled {

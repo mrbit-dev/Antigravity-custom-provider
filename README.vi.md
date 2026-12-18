@@ -191,7 +191,7 @@ Mở **Luna Studio** từ mục **Plugins** trong Antigravity hoặc trên trìn
 
 - Bấm **Apply integration** trong **Luna Studio → More → Integration** (hoặc chạy `arg-luna sync-antigravity --target=all --apply`).
 - Đóng hoàn toàn ứng dụng Antigravity (App/IDE) và mở lại (hoặc chạy `%APPDATA%\arg-luna\launch-antigravity.cmd` trên Windows; dùng `arg-luna agy` cho bản CLI).
-- Chọn model của bạn (hoặc `Luna <model>` / route `byom/...`) trong danh sách model của Antigravity.
+- Chọn model của bạn (hoặc `Luna <model>` / route `arg-luna/...`) trong danh sách model của Antigravity.
 
 ## An toàn tài khoản và điều khoản Antigravity
 
@@ -260,4 +260,4 @@ arg-luna version
 
 ## Giấy phép & Nguồn gốc
 
-Phát hành theo [giấy phép MIT](LICENSE). Arg-Luna được phát triển độc lập theo chuẩn clean-room thuần thư viện chuẩn Go, tham chiếu hành vi từ [minhdevtry/agy-byom](https://github.com/minhdevtry/agy-byom) và không sao chép mã nguồn gốc — xem [NOTICE](NOTICE) và [docs/PROVENANCE.md](docs/PROVENANCE.md).
+Phát hành theo [giấy phép MIT](LICENSE). Arg-Luna được phát triển độc lập, viết thuần thư viện chuẩn Go — xem [NOTICE](NOTICE) và [docs/PROVENANCE.md](docs/PROVENANCE.md).

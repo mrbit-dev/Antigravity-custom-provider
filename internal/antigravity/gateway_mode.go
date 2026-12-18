@@ -11,7 +11,7 @@ import (
 )
 
 // DefaultGatewayConfigPath returns Antigravity's shared config path
-// (~/.gemini/config/config.json) which supports opt-in BYOM-only gateway mode.
+// (~/.gemini/config/config.json) which supports opt-in custom-model-only gateway mode.
 func DefaultGatewayConfigPath() string {
 	h, _ := os.UserHomeDir()
 	return filepath.Join(h, ".gemini", "config", "config.json")

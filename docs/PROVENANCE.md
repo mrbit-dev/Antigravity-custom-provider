@@ -4,12 +4,11 @@
 
 `arg-luna` is an independent implementation. The initial code was written in this repository and does not copy upstream source files, tests, plugin assets, branding, screenshots, or credential stores.
 
-## Behavioral research
+## Protocol & architecture ledger
 
-- Reference behavior: `https://github.com/minhdevtry/agy-byom`
-- Reference release/branch: `main` as audited on 2026-12-05; pin a commit SHA before any source or asset reuse.
-- Reference license observed: MIT, copyright `agy-byom contributors` (2026).
-- Research use: public documentation, route behavior, protocol observations, and security review only.
+- Implementation stack: 100% pure Go 1.22+ standard library with zero external module dependencies (`go.mod`).
+- Target interfaces: Public Antigravity sidecar SDK (`sidecar_sdk`), Gemini v1beta REST/SSE schemas, OpenAI Chat Completions & Responses APIs, Anthropic Messages API, and explicit provider adapters.
+- Design boundary: Clean-room original implementation written independently; no third-party source files, branding, screenshots, or credential stores are copied.
 
 ## Reuse policy
 

@@ -59,7 +59,7 @@ func TestStudioHeadersAndAssets(t *testing.T) {
 	if cssRec.Code != 200 {
 		t.Fatalf("app.css status=%d", cssRec.Code)
 	}
-	for _, cssToken := range []string{"--background", "--foreground", `--by-primary`, `[data-theme="dark"]`, `[data-theme-override="dark"]`, ".kpi-strip", ".switch-track", ".confirm-dialog"} {
+	for _, cssToken := range []string{"--background", "--foreground", `--luna-primary`, `[data-theme="dark"]`, `[data-theme-override="dark"]`, ".kpi-strip", ".switch-track", ".confirm-dialog"} {
 		if !strings.Contains(cssRec.Body.String(), cssToken) {
 			t.Fatalf("app.css missing %q", cssToken)
 		}
@@ -70,7 +70,7 @@ func TestStudioHeadersAndAssets(t *testing.T) {
 		t.Fatalf("BuildSidecarHTML: %v", err)
 	}
 	sidecarStr := string(sidecarHTML)
-	if !strings.Contains(sidecarStr, `<script src="/preload.js"></script>`) || !strings.Contains(sidecarStr, "<style>") || !strings.Contains(sidecarStr, "--by-primary") {
+	if !strings.Contains(sidecarStr, `<script src="/preload.js"></script>`) || !strings.Contains(sidecarStr, "<style>") || !strings.Contains(sidecarStr, "--luna-primary") {
 		t.Fatalf("BuildSidecarHTML missing expected host preload/inlined assets")
 	}
 	if strings.Contains(sidecarStr, `href="/studio/assets/app.css"`) {

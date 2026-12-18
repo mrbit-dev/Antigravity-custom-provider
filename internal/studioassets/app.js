@@ -72,7 +72,7 @@
       'integration.title': 'Antigravity integration',
       'integration.target': 'Sync target',
       'integration.unlock_orch': 'Unlock Orchestrator mode (inject gemini-pro-orchestrator)',
-      'integration.gateway_mode': 'Gateway Mode (BYOM-only ~/.gemini/config/config.json — hides native Google models)',
+      'integration.gateway_mode': 'Gateway Mode (custom-only ~/.gemini/config/config.json — hides native Google models)',
       'integration.preview': 'Preview Dry-Run',
       'integration.apply': 'Apply integration',
       'integration.remove': 'Remove integration',
@@ -157,7 +157,7 @@
       'integration.title': 'Tích hợp Antigravity',
       'integration.target': 'Đích đồng bộ',
       'integration.unlock_orch': 'Mở khoá Orchestrator (bơm gemini-pro-orchestrator)',
-      'integration.gateway_mode': 'Chế độ Gateway (chỉ BYOM — ẩn model Google gốc)',
+      'integration.gateway_mode': 'Chế độ Gateway (chỉ custom model — ẩn model Google gốc)',
       'integration.preview': 'Xem trước Dry-Run',
       'integration.apply': 'Áp dụng tích hợp',
       'integration.remove': 'Gỡ tích hợp',
@@ -638,7 +638,7 @@
       bg.setAttribute('width', bw);
       bg.setAttribute('height', barArea);
       bg.setAttribute('rx', 2);
-      bg.setAttribute('fill', 'var(--by-fill)');
+      bg.setAttribute('fill', 'var(--luna-fill)');
       svg.appendChild(bg);
 
       let yTop = H - padB;
@@ -647,7 +647,7 @@
         const r = document.createElementNS(svgNS, 'rect');
         r.setAttribute('x', cx); r.setAttribute('y', yTop);
         r.setAttribute('width', bw); r.setAttribute('height', baseH);
-        r.setAttribute('rx', 2); r.setAttribute('fill', 'var(--by-primary)');
+        r.setAttribute('rx', 2); r.setAttribute('fill', 'var(--luna-primary)');
         svg.appendChild(r);
       }
       if (cacheH > 0) {
@@ -655,7 +655,7 @@
         const r = document.createElementNS(svgNS, 'rect');
         r.setAttribute('x', cx); r.setAttribute('y', yTop);
         r.setAttribute('width', bw); r.setAttribute('height', cacheH);
-        r.setAttribute('fill', 'var(--by-success)');
+        r.setAttribute('fill', 'var(--luna-success)');
         svg.appendChild(r);
       }
       if (errH > 0) {
@@ -663,7 +663,7 @@
         const r = document.createElementNS(svgNS, 'rect');
         r.setAttribute('x', cx); r.setAttribute('y', yTop);
         r.setAttribute('width', bw); r.setAttribute('height', errH);
-        r.setAttribute('fill', 'var(--by-error)');
+        r.setAttribute('fill', 'var(--luna-error)');
         svg.appendChild(r);
       }
 
@@ -672,7 +672,7 @@
         tx.setAttribute('x', cx + bw / 2);
         tx.setAttribute('y', H - 3);
         tx.setAttribute('text-anchor', 'middle');
-        tx.setAttribute('fill', 'var(--by-fg-faint)');
+        tx.setAttribute('fill', 'var(--luna-fg-faint)');
         tx.setAttribute('font-size', '10');
         tx.textContent = b.label;
         svg.appendChild(tx);

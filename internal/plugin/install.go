@@ -169,8 +169,8 @@ func buildFiles() (map[string][]byte, error) {
 	return map[string][]byte{
 		"mcp_config.json":                   []byte("{\n  \"mcpServers\": {\n    \"arg-luna-telemetry\": {\n      \"command\": \"arg-luna\",\n      \"args\": [\"mcp\"]\n    }\n  }\n}\n"),
 		"README.md":                         []byte("# arg-luna companion\n\nSelf-contained Luna Studio sidecar inside Antigravity plus read-only MCP telemetry (`arg-luna mcp`).\n"),
-		"rules/arg-luna.md":                 []byte("# Arg-Luna Gateway Rules\n\n- Gateway defaults to loopback `http://127.0.0.1:24180` and Studio UI at `http://127.0.0.1:24180/studio`.\n- Read-only MCP tools: `arg_luna_status`, `arg_luna_stats`, `arg_luna_routes` (aliases: `byom_status`, `byom_stats`, `byom_routes`).\n- Never patch `app.asar` or log API keys/OAuth tokens.\n"),
-		"skills/arg-luna-gateway/SKILL.md":  []byte("---\nname: arg-luna-gateway\ndescription: Inspect local Arg-Luna gateway status, routes, and stats safely.\n---\n\n# Arg-Luna Gateway Skill\n\n1. Check gateway health at `GET http://127.0.0.1:24180/healthz` or MCP `arg_luna_status`.\n2. List configured routes via `arg_luna_routes` (or `byom_routes`).\n3. Discover local runtimes with `arg-luna detect-local --add --sync`.\n"),
+		"rules/arg-luna.md":                 []byte("# Arg-Luna Gateway Rules\n\n- Gateway defaults to loopback `http://127.0.0.1:24180` and Studio UI at `http://127.0.0.1:24180/studio`.\n- Read-only MCP tools: `arg_luna_status`, `arg_luna_stats`, `arg_luna_routes`.\n- Never patch `app.asar` or log API keys/OAuth tokens.\n"),
+		"skills/arg-luna-gateway/SKILL.md":  []byte("---\nname: arg-luna-gateway\ndescription: Inspect local Arg-Luna gateway status, routes, and stats safely.\n---\n\n# Arg-Luna Gateway Skill\n\n1. Check gateway health at `GET http://127.0.0.1:24180/healthz` or MCP `arg_luna_status`.\n2. List configured routes via `arg_luna_routes`.\n3. Discover local runtimes with `arg-luna detect-local --add --sync`.\n"),
 		"sidecars/luna_studio/sidecar.json": []byte(sidecarJSONContent),
 		"sidecars/luna_studio/main.mjs":     []byte(sidecarMainMJSContent),
 		"sidecars/luna_studio/ui.html":      uiHTML,

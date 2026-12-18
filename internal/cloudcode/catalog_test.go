@@ -83,7 +83,7 @@ func TestTransformJSONMapSchemaCatalogAndCheckpointerInheritance(t *testing.T) {
 	nativeCP := `{"strategy":"CHECKPOINT_STRATEGY_SAME_MODEL","enabled":true,"max_token_limit":"512000","max_overhead_ratio":"0.15","checkpoint_model":"MODEL_PLACEHOLDER_M50","context_window":"1048576"}`
 	input := map[string]any{
 		"models": map[string]any{
-			"byom/stale-entry": map[string]any{"model": "MODEL_PLACEHOLDER_M335", "modelUrl": "gemini-api://old"},
+			"arg-luna/stale-entry": map[string]any{"model": "MODEL_PLACEHOLDER_M335", "modelUrl": "gemini-api://old"},
 			"gemini-2.5-pro": map[string]any{
 				"model":            "MODEL_PLACEHOLDER_M334",
 				"displayName":      "Gemini 2.5 Pro",
@@ -114,7 +114,7 @@ func TestTransformJSONMapSchemaCatalogAndCheckpointerInheritance(t *testing.T) {
 	if _, hasNative := models["gemini-2.5-pro"]; !hasNative {
 		t.Fatal("native model missing")
 	}
-	if _, hasStale := models["byom/stale-entry"]; hasStale {
+	if _, hasStale := models["arg-luna/stale-entry"]; hasStale {
 		t.Fatal("stale entry was not cleaned")
 	}
 	if _, hasHidden := models["arg-luna/hidden-fallback"]; hasHidden {

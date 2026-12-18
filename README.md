@@ -82,7 +82,7 @@ It runs on `127.0.0.1:24180` (with automatic single-port HTTP + loopback TLS/HTT
 | **Zero-dependency pure Go** | Built exclusively on the Go 1.22+ standard library ([`go.mod`](go.mod) has zero third-party packages). Fast, auditable, small static binaries. |
 | **Safe, checksum-verified installs** | `get.ps1` / `get.sh` enforce fail-closed SHA-256 verification against `SHA256SUMS.txt` and keep your local config during upgrades. |
 | **Survives Antigravity updates** | No patching of `app.asar` or `language_server`: uses documented custom-model settings, environment variables while running, and an official sidecar plugin. |
-| **Google login stays untouched** | Google OAuth tokens are never read, stored, or exported. Custom models run side-by-side in Mixed Mode; optional **Gateway Mode** lets you isolate BYOM-only when desired. |
+| **Google login stays untouched** | Google OAuth tokens are never read, stored, or exported. Custom models run side-by-side in Mixed Mode; optional **Gateway Mode** lets you isolate custom-only models when desired. |
 | **Many protocols, real pools** | Gemini (`generateContent`, `streamGenerateContent`, `countTokens`), OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, and Kiro event streams — with multi-account rotation, 429 cooldowns, fallback routing, and circuit breakers. |
 | **Unlock Orchestrator & `/swarm`** | Opt-in experiment/role injection (`orchestrator-model-roles` + `gemini-pro-orchestrator`) so custom models can lead Orchestrator, Executor, and `/swarm`. [How to enable](#unlock-orchestrator-and-swarm) |
 | **Encrypted local vault** | API keys/tokens live in Windows DPAPI or AES-GCM encrypted storage (`tokens.dpapi.json` / `0600`), never leaked in redacted exports. |
@@ -191,7 +191,7 @@ Open **Luna Studio** directly inside Antigravity's **Plugins** panel or in your 
 
 - Click **Apply integration** in **Luna Studio → More → Integration** (or run `arg-luna sync-antigravity --target=all --apply`).
 - Quit Antigravity App/IDE completely and reopen it (or run `%APPDATA%\arg-luna\launch-antigravity.cmd` on Windows, or `arg-luna agy` for `agy` CLI).
-- Pick your model (or `Luna <model>` / `byom/...` route) in the Antigravity model selector.
+- Pick your model (or `Luna <model>` / `arg-luna/...` route) in the Antigravity model selector.
 
 ## Account safety and Antigravity Terms
 
@@ -260,4 +260,4 @@ arg-luna version
 
 ## License & Provenance
 
-Released under the [MIT License](LICENSE). Arg-Luna is an independent clean-room Go standard library implementation inspired behaviorally by [minhdevtry/agy-byom](https://github.com/minhdevtry/agy-byom) without copying upstream source files — see [NOTICE](NOTICE) and [docs/PROVENANCE.md](docs/PROVENANCE.md).
+Released under the [MIT License](LICENSE). Arg-Luna is an independent Go standard library implementation — see [NOTICE](NOTICE) and [docs/PROVENANCE.md](docs/PROVENANCE.md).

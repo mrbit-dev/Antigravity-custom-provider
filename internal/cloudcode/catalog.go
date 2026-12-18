@@ -191,7 +191,7 @@ func CatalogKeysForConfig(cfg config.Config) []string {
 }
 
 func isOwnedCatalogKey(key string) bool {
-	return strings.HasPrefix(key, ModelPrefix) || strings.HasPrefix(key, "byom/")
+	return strings.HasPrefix(key, ModelPrefix)
 }
 
 func parsePlaceholderSlot(slot string) (int, bool) {
@@ -462,7 +462,7 @@ func InjectCatalogMap(doc map[string]any, cfg config.Config) (injected int, nati
 	}
 	groupedMap, hasGrouped := doc["groupedModels"].(map[string]any)
 
-	// Clean any previously injected Arg-Luna / legacy BYOM entries first.
+	// Clean any previously injected Arg-Luna entries first.
 	removed := map[string]bool{}
 	for k := range modelsMap {
 		if isOwnedCatalogKey(k) {

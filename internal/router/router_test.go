@@ -13,7 +13,7 @@ func TestParseModelSpec(t *testing.T) {
 	}{
 		{"sona-hermes-model", "sona-hermes-model", ""},
 		{"models/arg-luna/sona-hermes-model@high", "sona-hermes-model", "high"},
-		{"byom/p2/shared-model@ultra", "p2/shared-model", "ultra"},
+		{"arg-luna/p2/shared-model@ultra", "p2/shared-model", "ultra"},
 		{"p1/gpt-5@medium", "p1/gpt-5", "medium"},
 		{"user@example.com", "user@example.com", ""},
 	}

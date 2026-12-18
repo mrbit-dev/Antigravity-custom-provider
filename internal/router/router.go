@@ -113,8 +113,8 @@ func NewWithAuth(cfg config.Config, authHook *provider.AuthHook) (*Router, error
 	return r, nil
 }
 
-// ParseModelSpec normalizes Antigravity wire prefixes ("models/", "arg-luna/",
-// "byom/") and extracts an optional thinking effort suffix ("@minimal",
+// ParseModelSpec normalizes Antigravity wire prefixes ("models/", "arg-luna/")
+// and extracts an optional thinking effort suffix ("@minimal",
 // "@low", "@medium", "@high", "@xhigh", "@max", "@ultra").
 func ParseModelSpec(raw string) (model string, effort string) {
 	s := strings.TrimSpace(raw)
@@ -124,8 +124,6 @@ func ParseModelSpec(raw string) (model string, effort string) {
 			s = strings.TrimPrefix(s, "models/")
 		case strings.HasPrefix(s, "arg-luna/"):
 			s = strings.TrimPrefix(s, "arg-luna/")
-		case strings.HasPrefix(s, "byom/"):
-			s = strings.TrimPrefix(s, "byom/")
 		default:
 			goto donePrefix
 		}

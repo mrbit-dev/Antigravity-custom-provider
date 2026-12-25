@@ -45,16 +45,7 @@ type anthropicStreamEvent struct {
 
 func (p *HTTPProvider) Stream(ctx context.Context, req protocol.ChatRequest) (Stream, error) {
 	req.Stream = true
-	var body any
-	switch p.api {
-	case "anthropic":
-		body = protocol.ToAnthropicRequest(req)
-	case "openai-responses":
-		body = protocol.ToResponsesRequest(req)
-	default:
-		body = protocol.ToOpenAIRequest(req)
-	}
-	raw, err := json.Marshal(body)
+	raw, err := p.buildRequestBody(req)
 	if err != nil {
 		return nil, err
 	}
@@ -66,15 +57,7 @@ func (p *HTTPProvider) Stream(ctx context.Context, req protocol.ChatRequest) (St
 	}
 	hreq.Header.Set("Content-Type", "application/json")
 	hreq.Header.Set("Accept", "text/event-stream")
-	accountID, key := p.auth.resolveKey(streamCtx, p.id, p.apiKey)
-	if p.api == "anthropic" {
-		if key != "" {
-			hreq.Header.Set("x-api-key", key)
-		}
-		hreq.Header.Set("anthropic-version", "2023-06-01")
-	} else if key != "" {
-		hreq.Header.Set("Authorization", "Bearer "+key)
-	}
+	accountID := p.setAuthHeaders(streamCtx, hreq)
 	resp, err := p.client.Do(hreq)
 	if err != nil {
 		cancel()

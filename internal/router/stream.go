@@ -40,8 +40,10 @@ func (r *Router) Stream(ctx context.Context, req protocol.ChatRequest) (provider
 		r.release()
 		return nil, fmt.Errorf("no configured provider for model %q", model)
 	}
+	var last error
 	for _, t := range candidates {
 		if !t.b.allow(now()) {
+			last = fmt.Errorf("provider %s circuit is open", t.p.ID())
 			continue
 		}
 		sp, ok := t.p.(provider.StreamingProvider)
@@ -54,6 +56,7 @@ func (r *Router) Stream(ctx context.Context, req protocol.ChatRequest) (provider
 		if err == nil {
 			return &heldStream{inner: st, release: r.release}, nil
 		}
+		last = err
 		if !retryable(err) {
 			t.b.success()
 			break
@@ -61,5 +64,8 @@ func (r *Router) Stream(ctx context.Context, req protocol.ChatRequest) (provider
 		t.b.failure(now())
 	}
 	r.release()
+	if last != nil {
+		return nil, last
+	}
 	return nil, fmt.Errorf("no streaming-capable provider available for model %q", model)
 }

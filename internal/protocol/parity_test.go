@@ -301,3 +301,26 @@ func TestRepairMessagesMatchesParallelToolsWithoutIDsByName(t *testing.T) {
 		t.Fatalf("expected name-based ID pairing, got calls=%#v results=%#v", repaired[0].ToolCalls, repaired[1:])
 	}
 }
+
+func TestToCodexResponsesRequest(t *testing.T) {
+	req := ChatRequest{
+		Model:           "gpt-5.4",
+		MaxTokens:       2048,
+		ReasoningEffort: "high",
+		Messages: []Message{
+			{Role: "system", Content: []ContentPart{{Type: "text", Text: "Be concise."}}},
+			{Role: "user", Content: []ContentPart{{Type: "text", Text: "hi"}}},
+		},
+	}
+	codex := ToCodexResponsesRequest(req)
+	if codex.Store == nil || *codex.Store != false || !codex.Stream {
+		t.Fatalf("expected store=false and stream=true, got store=%v stream=%v", codex.Store, codex.Stream)
+	}
+	if codex.Instructions != "Be concise." || codex.MaxOutputTokens != 0 || codex.Temperature != nil {
+		t.Fatalf("unexpected codex fields: %+v", codex)
+	}
+	raw, _ := json.Marshal(codex)
+	if !strings.Contains(string(raw), `"input_text"`) || strings.Contains(string(raw), `"max_output_tokens"`) {
+		t.Fatalf("unexpected codex json: %s", raw)
+	}
+}

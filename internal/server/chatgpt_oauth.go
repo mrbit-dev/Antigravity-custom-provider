@@ -103,7 +103,8 @@ func (s *Server) runChatGPTCallbackFlow(ctx context.Context, authCfg auth.ChatGP
 	}
 
 	cfg, _ := s.current()
-	next, meta, email, _, plan := auth.ApplyChatGPTLoginConfig(cfg, authCfg, tok)
+	fetchedModels, _ := auth.FetchChatGPTModels(ctx, client, authCfg.ProviderBaseURL, tok)
+	next, meta, email, _, plan := auth.ApplyChatGPTLoginConfig(cfg, authCfg, tok, fetchedModels...)
 	if s.persistentTokenStoreEnabled(next) {
 		if st, err := auth.OpenDefaultTokenStore(filepath.Dir(s.configStore().Path()), next.Accounts.StorageBackend); err == nil {
 			s.authMgr.UseStore(st)

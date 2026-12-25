@@ -2,14 +2,18 @@ package auth
 
 import (
 	"arg-luna/internal/config"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"runtime"
 	"strings"
+	"time"
 )
 
 const (
@@ -124,14 +128,13 @@ func OpenBrowser(targetURL string) error {
 	}
 }
 
-// DefaultChatGPTModels returns the default ChatGPT subscription model catalog.
+// DefaultChatGPTModels returns fallback ChatGPT subscription model IDs when
+// live catalog discovery is unavailable.
 func DefaultChatGPTModels() []config.ModelConfig {
 	ids := []string{
-		"gpt-5.2-codex",
-		"gpt-5.1-codex",
-		"gpt-5.1-codex-mini",
-		"gpt-5",
-		"gpt-5-mini",
+		"gpt-5.4",
+		"gpt-5.3-codex",
+		"gpt-5.4-mini",
 	}
 	out := make([]config.ModelConfig, 0, len(ids))
 	for _, id := range ids {
@@ -142,6 +145,88 @@ func DefaultChatGPTModels() []config.ModelConfig {
 		})
 	}
 	return out
+}
+
+// FetchChatGPTModels queries the ChatGPT Codex backend for models accessible to
+// the signed-in account, falling back cleanly when unavailable.
+func FetchChatGPTModels(ctx context.Context, client *http.Client, baseURL string, tok Token) ([]config.ModelConfig, error) {
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if base == "" {
+		base = DefaultChatGPTProviderBaseURL
+	}
+	if strings.TrimSpace(tok.AccessToken) == "" {
+		return nil, fmt.Errorf("chatgpt access token required")
+	}
+	if client == nil {
+		client = &http.Client{Timeout: 15 * time.Second}
+	}
+	endpoint := base + "/models?client_version=0.101.0"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+tok.AccessToken)
+	req.Header.Set("Accept", "application/json")
+	if _, acctID, _ := ParseChatGPTJWTClaims(tok.AccessToken); acctID != "" {
+		req.Header.Set("ChatGPT-Account-Id", acctID)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("chatgpt models HTTP %d", resp.StatusCode)
+	}
+	var payload struct {
+		Models []struct {
+			Slug          string `json:"slug"`
+			DisplayName   string `json:"display_name"`
+			ContextWindow int    `json:"context_window"`
+			Visibility    string `json:"visibility"`
+		} `json:"models"`
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, err
+	}
+	var out []config.ModelConfig
+	seen := map[string]bool{}
+	for _, m := range payload.Models {
+		id := strings.TrimSpace(m.Slug)
+		if id == "" || strings.EqualFold(strings.TrimSpace(m.Visibility), "hide") || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, config.ModelConfig{
+			ID:            id,
+			Name:          strings.TrimSpace(m.DisplayName),
+			ContextWindow: m.ContextWindow,
+			Enabled:       true,
+			SupportsTools: true,
+		})
+	}
+	if len(out) == 0 {
+		for _, m := range payload.Data {
+			id := strings.TrimSpace(m.ID)
+			if id == "" || seen[id] {
+				continue
+			}
+			seen[id] = true
+			out = append(out, config.ModelConfig{
+				ID:            id,
+				Enabled:       true,
+				SupportsTools: true,
+			})
+		}
+	}
+	return out, nil
 }
 
 // SanitizeChatGPTAccountID builds a stable account ID from JWT claims.
@@ -177,7 +262,7 @@ func SanitizeChatGPTAccountID(email, accountID string) string {
 
 // ApplyChatGPTLoginConfig merges the signed-in ChatGPT account metadata, the
 // chatgpt provider (if missing or disabled), and the chatgpt OAuth profile into cfg.
-func ApplyChatGPTLoginConfig(cfg config.Config, authCfg ChatGPTAuthConfig, tok Token) (config.Config, config.AccountMetadata, string, string, string) {
+func ApplyChatGPTLoginConfig(cfg config.Config, authCfg ChatGPTAuthConfig, tok Token, fetchedModels ...config.ModelConfig) (config.Config, config.AccountMetadata, string, string, string) {
 	email, jwtAcctID, plan := ParseChatGPTJWTClaims(tok.AccessToken)
 	acctID := SanitizeChatGPTAccountID(email, jwtAcctID)
 	label := email
@@ -242,7 +327,9 @@ func ApplyChatGPTLoginConfig(cfg config.Config, authCfg ChatGPTAuthConfig, tok T
 			if p.BaseURL == "" {
 				p.BaseURL = authCfg.ProviderBaseURL
 			}
-			if len(p.Models) == 0 {
+			if len(fetchedModels) > 0 {
+				p.Models = append([]config.ModelConfig(nil), fetchedModels...)
+			} else if len(p.Models) == 0 {
 				p.Models = DefaultChatGPTModels()
 			}
 			next.Providers[i] = p
@@ -251,13 +338,17 @@ func ApplyChatGPTLoginConfig(cfg config.Config, authCfg ChatGPTAuthConfig, tok T
 		}
 	}
 	if !foundProv {
+		models := DefaultChatGPTModels()
+		if len(fetchedModels) > 0 {
+			models = append([]config.ModelConfig(nil), fetchedModels...)
+		}
 		next.Providers = append(next.Providers, config.ProviderConfig{
 			ID:      "chatgpt",
 			Name:    "ChatGPT Subscription",
 			API:     "openai-responses",
 			BaseURL: authCfg.ProviderBaseURL,
 			Enabled: true,
-			Models:  DefaultChatGPTModels(),
+			Models:  models,
 		})
 	}
 	next = next.Normalize()

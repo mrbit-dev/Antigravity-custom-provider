@@ -16,6 +16,7 @@ type ResponsesRequest struct {
 	Instructions    string              `json:"instructions,omitempty"`
 	MaxOutputTokens int                 `json:"max_output_tokens,omitempty"`
 	Temperature     *float64            `json:"temperature,omitempty"`
+	Store           *bool               `json:"store,omitempty"`
 	Reasoning       *ResponsesReasoning `json:"reasoning,omitempty"`
 	Stream          bool                `json:"stream,omitempty"`
 	Tools           []any               `json:"tools,omitempty"`
@@ -229,6 +230,110 @@ func ToResponsesResponse(r ChatResponse) ResponsesResponse {
 func ToResponsesRequest(r ChatRequest) ResponsesRequest {
 	input, _ := json.Marshal(RepairMessages(r.Messages))
 	out := ResponsesRequest{Model: r.Model, Input: input, MaxOutputTokens: r.MaxTokens, Temperature: r.Temperature, Stream: r.Stream}
+	if eff := ClampReasoningEffort("openai-responses", r.ReasoningEffort); eff != "" {
+		out.Reasoning = &ResponsesReasoning{Effort: eff}
+	}
+	if len(r.Tools) > 0 {
+		out.Tools = make([]any, len(r.Tools))
+		for i, t := range r.Tools {
+			out.Tools[i] = map[string]any{"type": "function", "name": t.Function.Name, "description": t.Function.Description, "parameters": t.Function.Parameters}
+		}
+	}
+	return out
+}
+
+// ToCodexResponsesRequest formats a ChatRequest for the ChatGPT Codex backend
+// (chatgpt.com/backend-api/codex/responses), which requires store=false,
+// non-empty instructions, stream=true, and structured input items.
+func ToCodexResponsesRequest(r ChatRequest) ResponsesRequest {
+	repaired := RepairMessages(r.Messages)
+	var sysParts []string
+	var items []any
+
+	for _, m := range repaired {
+		if m.Role == "system" {
+			for _, p := range m.Content {
+				if p.Type == "text" && strings.TrimSpace(p.Text) != "" {
+					sysParts = append(sysParts, p.Text)
+				}
+			}
+			continue
+		}
+		if m.Role == "tool" {
+			var texts []string
+			for _, p := range m.Content {
+				if p.Text != "" {
+					texts = append(texts, p.Text)
+				}
+			}
+			items = append(items, map[string]any{
+				"type":    "function_call_output",
+				"call_id": m.ToolCallID,
+				"output":  strings.Join(texts, "\n"),
+			})
+			continue
+		}
+		if m.Role == "assistant" {
+			var textParts []map[string]any
+			for _, p := range m.Content {
+				if p.Type == "text" && p.Text != "" {
+					textParts = append(textParts, map[string]any{"type": "output_text", "text": p.Text})
+				}
+			}
+			if len(textParts) > 0 {
+				items = append(items, map[string]any{
+					"type":    "message",
+					"role":    "assistant",
+					"content": textParts,
+				})
+			}
+			for _, call := range m.ToolCalls {
+				items = append(items, map[string]any{
+					"type":      "function_call",
+					"call_id":   call.ID,
+					"name":      call.Function.Name,
+					"arguments": call.Function.Arguments,
+				})
+			}
+			continue
+		}
+		var userContent []map[string]any
+		for _, p := range m.Content {
+			switch p.Type {
+			case "text":
+				if p.Text != "" {
+					userContent = append(userContent, map[string]any{"type": "input_text", "text": p.Text})
+				}
+			case "image":
+				if dataURL := contentDataURL(p); dataURL != "" {
+					userContent = append(userContent, map[string]any{"type": "input_image", "image_url": dataURL})
+				}
+			}
+		}
+		if len(userContent) > 0 {
+			items = append(items, map[string]any{
+				"type":    "message",
+				"role":    "user",
+				"content": userContent,
+			})
+		}
+	}
+	if len(items) == 0 {
+		items = []any{}
+	}
+	input, _ := json.Marshal(items)
+	instructions := strings.Join(sysParts, "\n")
+	if strings.TrimSpace(instructions) == "" {
+		instructions = "You are a helpful coding assistant."
+	}
+	storeFalse := false
+	out := ResponsesRequest{
+		Model:        r.Model,
+		Input:        input,
+		Instructions: instructions,
+		Store:        &storeFalse,
+		Stream:       true,
+	}
 	if eff := ClampReasoningEffort("openai-responses", r.ReasoningEffort); eff != "" {
 		out.Reasoning = &ResponsesReasoning{Effort: eff}
 	}

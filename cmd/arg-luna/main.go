@@ -741,7 +741,8 @@ func runChatGPT(args []string, store *config.Store) error {
 	if err != nil {
 		return err
 	}
-	next, meta, email, _, plan := auth.ApplyChatGPTLoginConfig(c, authCfg, tok)
+	fetchedModels, _ := auth.FetchChatGPTModels(ctx, client, authCfg.ProviderBaseURL, tok)
+	next, meta, email, _, plan := auth.ApplyChatGPTLoginConfig(c, authCfg, tok, fetchedModels...)
 	var tokenStore auth.TokenStore
 	if next.Accounts.StorageBackend != "memory" {
 		if st, stErr := auth.OpenDefaultTokenStore(filepath.Dir(store.Path()), next.Accounts.StorageBackend); stErr == nil {

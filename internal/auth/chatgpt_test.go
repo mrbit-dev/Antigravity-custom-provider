@@ -2,7 +2,10 @@ package auth
 
 import (
 	"arg-luna/internal/config"
+	"context"
 	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -41,8 +44,29 @@ func TestChatGPTAuthorizeURLAndJWTClaims(t *testing.T) {
 	if meta.Provider != "chatgpt" || meta.Plan != "plus" || !strings.HasPrefix(meta.ID, "chatgpt-user-example-com") {
 		t.Fatalf("unexpected account metadata: %#v", meta)
 	}
-	if len(next.Providers) != 1 || next.Providers[0].ID != "chatgpt" || len(next.Providers[0].Models) < 5 {
+	if len(next.Providers) != 1 || next.Providers[0].ID != "chatgpt" || len(next.Providers[0].Models) < 3 {
 		t.Fatalf("expected chatgpt provider auto-configured, got %#v", next.Providers)
+	}
+}
+
+func TestFetchChatGPTModelsParsesCodexCatalogAndSkipsHidden(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("ChatGPT-Account-Id") != "acct_99" {
+			t.Fatalf("missing ChatGPT-Account-Id header: %q", r.Header.Get("ChatGPT-Account-Id"))
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"models":[{"slug":"gpt-5.4","display_name":"GPT 5.4","context_window":272000,"visibility":"list"},{"slug":"hidden-internal","visibility":"hide"}]}`))
+	}))
+	defer srv.Close()
+
+	payload := base64.RawURLEncoding.EncodeToString([]byte(`{"email":"u@example.com","https://api.openai.com/auth":{"chatgpt_account_id":"acct_99","chatgpt_plan_type":"plus"}}`))
+	tok := Token{AccessToken: "eyJhbGciOiJSUzI1NiJ9." + payload + ".sig"}
+	models, err := FetchChatGPTModels(context.Background(), srv.Client(), srv.URL, tok)
+	if err != nil {
+		t.Fatalf("FetchChatGPTModels: %v", err)
+	}
+	if len(models) != 1 || models[0].ID != "gpt-5.4" || models[0].ContextWindow != 272000 {
+		t.Fatalf("unexpected fetched models: %#v", models)
 	}
 }
 

@@ -7,8 +7,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$arch = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::Arm64) { 'arm64' } else { 'amd64' }
+$arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { 'arm64' } else { 'amd64' }
 $asset = "arg-luna-windows-$arch.exe"
 
 if (-not $Version) {
@@ -41,7 +42,7 @@ try {
     throw "Fail-closed: SHA-256 mismatch for $asset (expected $expectedHash, got $actualHash)."
   }
 
-  if ($PSCmdlet.ShouldProcess($InstallDir, "install $asset ($Version)")) {
+  if (-not $PSCmdlet -or $PSCmdlet.ShouldProcess($InstallDir, "install $asset ($Version)")) {
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     $dest = Join-Path $InstallDir 'arg-luna.exe'
     $oldDest = "$dest.old"
@@ -58,8 +59,11 @@ try {
     Remove-Item -Force $oldDest -ErrorAction SilentlyContinue
 
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    if (($userPath -split ';') -notcontains $InstallDir) {
-      [Environment]::SetEnvironmentVariable('Path', "$userPath;$InstallDir", 'User')
+    $parts = @()
+    if ($userPath) { $parts = $userPath -split ';' | Where-Object { $_ } }
+    if ($parts -notcontains $InstallDir) {
+      $newPath = if ($userPath) { "$userPath;$InstallDir" } else { $InstallDir }
+      [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
       $env:Path = "$env:Path;$InstallDir"
     }
 

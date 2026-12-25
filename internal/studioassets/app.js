@@ -28,6 +28,14 @@
       'status.restart_title': 'Antigravity settings updated',
       'status.restart_desc': 'Settings changed on disk. Restart Antigravity (Desktop App or IDE) once to reload the model picker.',
       'catalog.connect_btn': '+ Connect',
+      'catalog.filter_all': 'All',
+      'catalog.filter_enabled': 'Enabled',
+      'catalog.filter_disabled': 'Disabled',
+      'catalog.filter_free': 'Free',
+      'catalog.enable_all': 'Enable all',
+      'catalog.disable_all': 'Disable all',
+      'catalog.enable_shown': 'Enable shown',
+      'catalog.disable_shown': 'Disable shown',
       'catalog.add_manual': '+ Add model manually',
       'catalog.model_id': 'Model ID',
       'catalog.alias': 'Alias (optional)',
@@ -116,6 +124,14 @@
       'status.restart_title': 'Đã cập nhật cấu hình Antigravity',
       'status.restart_desc': 'File settings đã thay đổi trên đĩa. Hãy khởi động lại Antigravity (Desktop App hoặc IDE) một lần để tải danh sách model.',
       'catalog.connect_btn': '+ Kết nối',
+      'catalog.filter_all': 'Tất cả',
+      'catalog.filter_enabled': 'Đang bật',
+      'catalog.filter_disabled': 'Đang tắt',
+      'catalog.filter_free': 'Miễn phí',
+      'catalog.enable_all': 'Bật hết',
+      'catalog.disable_all': 'Tắt hết',
+      'catalog.enable_shown': 'Bật đang lọc',
+      'catalog.disable_shown': 'Tắt đang lọc',
       'catalog.add_manual': '+ Thêm model thủ công',
       'catalog.model_id': 'ID Model',
       'catalog.alias': 'Bí danh (tuỳ chọn)',
@@ -187,6 +203,7 @@
     theme: localStorage.getItem(THEME_KEY) || 'auto',
     chartRange: 'hourly',
     feedFilter: '',
+    modelFilter: 'all',
     presetCategory: 'all',
     config: null,
     overview: null,
@@ -483,36 +500,85 @@
       return;
     }
     const q = (document.getElementById('model-search').value || '').trim().toLowerCase();
+    const mf = state.modelFilter || 'all';
+    const isFiltered = Boolean(q) || mf !== 'all';
     const defModel = (cfg.routing && cfg.routing.defaultModel) || '';
     let visibleCount = 0;
+    let totalCount = 0;
+    let totalEnabled = 0;
 
     cfg.providers.forEach(p => {
       provSel.appendChild(el('option', { value: p.id, text: (p.name || p.id) + ' (' + p.id + ')' }));
-      const models = (p.models || []).filter(m => !q || m.id.toLowerCase().includes(q) || (m.alias || '').toLowerCase().includes(q) || p.id.toLowerCase().includes(q));
-      if (q && models.length === 0) return;
+      const allModels = p.models || [];
+      const enabledCount = allModels.filter(m => m.enabled).length;
+      totalCount += allModels.length;
+      totalEnabled += enabledCount;
+
+      const models = allModels.filter(m => {
+        if (q && !m.id.toLowerCase().includes(q) && !(m.alias || '').toLowerCase().includes(q) && !p.id.toLowerCase().includes(q)) {
+          return false;
+        }
+        if (mf === 'enabled') return Boolean(m.enabled);
+        if (mf === 'disabled') return !m.enabled;
+        if (mf === 'free') return m.id.toLowerCase().includes(':free') || m.id.toLowerCase().includes('free');
+        return true;
+      });
+      if (isFiltered && models.length === 0) return;
+
+      const bulkToggle = async (enable) => {
+        const body = { providerId: p.id, bulk: true, enabled: enable };
+        if (isFiltered) body.modelIds = models.map(m => m.id);
+        const res = await api('/api/v1/models/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        logDiag('POST /api/v1/models/toggle (bulk ' + p.id + ')', res);
+        if (res.ok && res.data) {
+          toast((enable ? 'Enabled ' : 'Disabled ') + (res.data.updated || 0) + ' models in ' + p.id, 'ok');
+          loadAll();
+        } else {
+          toast('Bulk update failed: ' + ((res.data && res.data.error) || ('HTTP ' + res.status)), 'err');
+        }
+      };
 
       const grp = el('div', { className: 'prov-group' });
       grp.appendChild(el('div', { className: 'prov-head' }, [
         el('div', { className: 'prov-meta' }, [
           el('span', { className: 'prov-name', text: p.name || p.id }),
           el('span', { className: 'badge b-gray', text: p.api }),
+          el('span', { className: 'badge ' + (enabledCount > 0 ? 'b-ok' : 'b-gray'), text: enabledCount + '/' + allModels.length + ' on' }),
           el('span', { className: 'mut mono', text: p.baseUrl })
         ]),
-        el('button', { type: 'button', className: 'btn btn-sm', text: 'Fetch Models', onclick: async () => {
-          toast('Fetching models from ' + p.id + '...');
-          const res = await api('/api/v1/providers/fetch-models', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ providerId: p.id, save: true })
-          });
-          logDiag('POST /api/v1/providers/fetch-models (' + p.id + ')', res);
-          if (res.ok && res.data && res.data.ok) {
-            toast('Fetched ' + (res.data.models || []).length + ' models from ' + p.id, 'ok');
-            loadAll();
-          } else {
-            toast('Fetch failed: ' + ((res.data && res.data.error) || ('HTTP ' + res.status)), 'err');
-          }
-        }})
+        el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' }, [
+          allModels.length > 0 ? el('button', {
+            type: 'button',
+            className: 'ghost-btn sm',
+            text: t(isFiltered ? 'catalog.enable_shown' : 'catalog.enable_all'),
+            onclick: () => bulkToggle(true)
+          }) : null,
+          allModels.length > 0 ? el('button', {
+            type: 'button',
+            className: 'ghost-btn sm',
+            text: t(isFiltered ? 'catalog.disable_shown' : 'catalog.disable_all'),
+            onclick: () => bulkToggle(false)
+          }) : null,
+          el('button', { type: 'button', className: 'btn btn-sm', text: 'Fetch Models', onclick: async () => {
+            toast('Fetching models from ' + p.id + '...');
+            const res = await api('/api/v1/providers/fetch-models', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ providerId: p.id, save: true })
+            });
+            logDiag('POST /api/v1/providers/fetch-models (' + p.id + ')', res);
+            if (res.ok && res.data && res.data.ok) {
+              toast('Fetched ' + (res.data.models || []).length + ' models from ' + p.id, 'ok');
+              loadAll();
+            } else {
+              toast('Fetch failed: ' + ((res.data && res.data.error) || ('HTTP ' + res.status)), 'err');
+            }
+          }})
+        ])
       ]));
 
       if (models.length === 0) {
@@ -583,10 +649,21 @@
       });
       box.appendChild(grp);
     });
-    document.getElementById('catalog-count').textContent = visibleCount + ' models';
+    document.getElementById('catalog-count').textContent = visibleCount + ' / ' + totalCount + ' models (' + totalEnabled + ' on)';
   }
 
   document.getElementById('model-search').oninput = renderModelsTab;
+  document.getElementById('model-status-filter').onclick = (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.modelFilter = btn.getAttribute('data-filter') || 'all';
+    document.querySelectorAll('#model-status-filter .seg-btn').forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    renderModelsTab();
+  };
 
   document.getElementById('addModelBtn').onclick = async () => {
     const providerId = document.getElementById('addModelProvider').value;

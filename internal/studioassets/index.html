@@ -87,6 +87,12 @@
           <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/></svg>
           <input type="search" id="model-search" placeholder="Search models or providers..." autocomplete="off">
         </label>
+        <div class="segmented" id="model-status-filter" role="group" aria-label="Filter models">
+          <button type="button" class="seg-btn active" data-filter="all" aria-pressed="true" data-i18n="catalog.filter_all">All</button>
+          <button type="button" class="seg-btn" data-filter="enabled" aria-pressed="false" data-i18n="catalog.filter_enabled">Enabled</button>
+          <button type="button" class="seg-btn" data-filter="disabled" aria-pressed="false" data-i18n="catalog.filter_disabled">Disabled</button>
+          <button type="button" class="seg-btn" data-filter="free" aria-pressed="false" data-i18n="catalog.filter_free">Free</button>
+        </div>
         <span class="catalog-count" id="catalog-count"></span>
         <button type="button" class="btn btn-sm" id="btn-connect-models" data-i18n="catalog.connect_btn">+ Connect</button>
       </div>

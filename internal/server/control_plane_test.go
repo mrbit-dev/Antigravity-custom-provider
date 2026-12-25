@@ -104,7 +104,30 @@ func TestControlPlaneCRUDProbeToolTestRoutingAndExport(t *testing.T) {
 		t.Fatalf("json export failed: %d %s", jsonRec.Code, jsonRec.Body.String())
 	}
 
-	// 6. Delete model & delete provider
+	// 6. Bulk toggle: disable all, then enable only m1
+	if rec := doLoopback(http.MethodPost, "/api/v1/models/toggle", `{"providerId":"mock","bulk":true,"enabled":false}`); rec.Code != http.StatusOK {
+		t.Fatalf("bulk disable: %d %s", rec.Code, rec.Body.String())
+	} else if !strings.Contains(rec.Body.String(), `"updated":2`) {
+		t.Fatalf("expected 2 updated models, got %s", rec.Body.String())
+	}
+	if rec := doLoopback(http.MethodPost, "/api/v1/models/toggle", `{"providerId":"mock","bulk":true,"enabled":true,"modelIds":["m1"]}`); rec.Code != http.StatusOK {
+		t.Fatalf("bulk enable subset: %d %s", rec.Code, rec.Body.String())
+	} else if !strings.Contains(rec.Body.String(), `"updated":1`) {
+		t.Fatalf("expected 1 updated model, got %s", rec.Body.String())
+	}
+	cfgRec := doLoopback(http.MethodGet, "/api/v1/config", "")
+	if cfgRec.Code != http.StatusOK {
+		t.Fatalf("get config: %d %s", cfgRec.Code, cfgRec.Body.String())
+	}
+	var cfgResp config.Config
+	if err := json.Unmarshal(cfgRec.Body.Bytes(), &cfgResp); err != nil {
+		t.Fatalf("unmarshal config: %v", err)
+	}
+	if len(cfgResp.Providers) == 0 || len(cfgResp.Providers[0].Models) != 2 || !cfgResp.Providers[0].Models[0].Enabled || cfgResp.Providers[0].Models[1].Enabled {
+		t.Fatalf("unexpected model enabled states after bulk toggle: %+v", cfgResp.Providers)
+	}
+
+	// 7. Delete model & delete provider
 	if rec := doLoopback(http.MethodPost, "/api/v1/models/toggle", `{"providerId":"mock","modelId":"m2","delete":true}`); rec.Code != http.StatusOK {
 		t.Fatalf("delete model: %d %s", rec.Code, rec.Body.String())
 	}

@@ -358,14 +358,16 @@ func (s *Server) toggleModel(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
 
 	var in struct {
-		ProviderID    string  `json:"providerId"`
-		ModelID       string  `json:"modelId"`
-		Enabled       *bool   `json:"enabled"`
-		Alias         *string `json:"alias"`
-		SupportsTools *bool   `json:"supportsTools"`
-		Delete        bool    `json:"delete"`
-		Upsert        bool    `json:"upsert"`
-		SetDefault    bool    `json:"setDefault"`
+		ProviderID    string   `json:"providerId"`
+		ModelID       string   `json:"modelId"`
+		ModelIDs      []string `json:"modelIds"`
+		Enabled       *bool    `json:"enabled"`
+		Alias         *string  `json:"alias"`
+		SupportsTools *bool    `json:"supportsTools"`
+		Delete        bool     `json:"delete"`
+		Upsert        bool     `json:"upsert"`
+		SetDefault    bool     `json:"setDefault"`
+		Bulk          bool     `json:"bulk"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid model payload"})
@@ -373,7 +375,12 @@ func (s *Server) toggleModel(w http.ResponseWriter, r *http.Request) {
 	}
 	in.ProviderID = strings.TrimSpace(in.ProviderID)
 	in.ModelID = strings.TrimSpace(in.ModelID)
-	if in.ProviderID == "" || in.ModelID == "" {
+	if in.Bulk {
+		if in.ProviderID == "" || in.Enabled == nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "providerId and enabled are required for bulk toggle"})
+			return
+		}
+	} else if in.ProviderID == "" || in.ModelID == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "providerId and modelId are required"})
 		return
 	}
@@ -393,6 +400,44 @@ func (s *Server) toggleModel(w http.ResponseWriter, r *http.Request) {
 	}
 	prov := next.Providers[pIdx]
 	prov.Models = append([]config.ModelConfig(nil), prov.Models...)
+
+	if in.Bulk {
+		var filter map[string]bool
+		if len(in.ModelIDs) > 0 {
+			filter = make(map[string]bool, len(in.ModelIDs))
+			for _, id := range in.ModelIDs {
+				id = strings.TrimSpace(id)
+				if id != "" {
+					filter[id] = true
+				}
+			}
+		}
+		updated := 0
+		for i := range prov.Models {
+			if filter == nil || filter[prov.Models[i].ID] {
+				prov.Models[i].Enabled = *in.Enabled
+				updated++
+			}
+		}
+		next.Providers[pIdx] = prov
+		next.Routing.DefaultModel = pickValidDefaultModel(next)
+		restartRequired, err := s.saveAndApplyConfig(next)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":              true,
+			"providerId":      in.ProviderID,
+			"enabled":         *in.Enabled,
+			"updated":         updated,
+			"total":           len(prov.Models),
+			"reloaded":        true,
+			"restartRequired": restartRequired,
+			"defaultModel":    next.Routing.DefaultModel,
+		})
+		return
+	}
 
 	mIdx := -1
 	for i := range prov.Models {

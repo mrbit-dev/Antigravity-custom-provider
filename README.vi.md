@@ -108,6 +108,7 @@ Bạn cũng có thể gán riêng slot `Orchestrator`, `Executor` và `Swarm` t�
 - **Có dùng được Ollama, LM Studio, vLLM, llama.cpp không?** Có: bấm **Detect local** trong **Luna Studio → Connect**, hoặc chạy `arg-luna detect-local --add --sync --json`.
 - **Model không hiện trong Antigravity hoặc báo lỗi kết nối?** Chạy `arg-luna doctor` và `arg-luna verify`, đảm bảo gateway (`arg-luna serve`) đang bật, thực hiện Sync (`sync-antigravity --target=all --apply`), rồi **thoát hẳn Antigravity và mở lại** (trên Windows có thể chạy qua `%APPDATA%\arg-luna\launch-antigravity.cmd`, với CLI chạy `arg-luna agy`).
 - **Vừa cập nhật code mới nhưng chạy vẫn ra lỗi cũ?** Kiểm tra xem tiến trình `arg-luna serve` cũ có còn đang giữ cổng `24180` không; tắt tiến trình cũ, build/chạy lại bản mới rồi mở lại Antigravity.
+- **Antigravity báo `127.0.0.1:24180 ... actively refused it` khi khởi động lại:** Luôn chạy `install.ps1` / `get.ps1` / `arg-luna serve` từ một cửa sổ PowerShell mở riêng bên ngoài Windows (không chạy bên trong terminal của Antigravity) để gateway không bị tắt theo app. Nếu gateway lỡ bị tắt đột ngột mà biến môi trường vẫn còn, chỉ cần bật lại `arg-luna serve` hoặc chạy `arg-luna uninstall --apply` để dọn sạch `HKCU\Environment` ngay lập tức.
 
 ## Bắt đầu nhanh
 

@@ -115,7 +115,11 @@ func InstallUserService(binary, overridePath string, dry, startNow bool, listenA
 		switch runtime.GOOS {
 		case "windows":
 			if !gatewayPortListening(listenAddr) {
-				_ = exec.Command("wscript.exe", d.Path).Start()
+				// Hand off to explorer.exe so the launched gateway is detached from
+				// any parent terminal / IDE Job Object and survives Antigravity restarts.
+				if err := exec.Command("explorer.exe", d.Path).Start(); err != nil {
+					_ = exec.Command("wscript.exe", d.Path).Start()
+				}
 			}
 		case "linux", "darwin":
 			_ = ApplyRegistration(context.Background(), OSCommandRunner{}, runtime.GOOS, d.Path)

@@ -108,6 +108,7 @@ You can also assign custom slot targets (`Orchestrator slot`, `Executor slot`, `
 - **Can I use Ollama, LM Studio, vLLM, or llama.cpp?** Yes: click **Detect local** in **Luna Studio → Connect**, or run `arg-luna detect-local --add --sync --json`.
 - **My custom models do not show up in Antigravity.** Run `arg-luna doctor` and `arg-luna verify`, make sure the gateway (`arg-luna serve`) is running, re-apply **Integration** (`sync-antigravity --target=all --apply`), then **quit Antigravity completely and reopen it** (or launch via `%APPDATA%\arg-luna\launch-antigravity.cmd` on Windows / `arg-luna agy` for CLI).
 - **I upgraded or modified `arg-luna` — why did requests fail with old behavior?** Check if an older `arg-luna serve` process is still listening on `127.0.0.1:24180`; stop it and restart the newly built binary, then quit and reopen Antigravity.
+- **Antigravity shows `127.0.0.1:24180 ... actively refused it` after a restart:** Run `install.ps1` / `get.ps1` / `arg-luna serve` from a standalone PowerShell window (rather than an embedded Antigravity terminal) so the gateway survives Antigravity restarts. If the gateway is stopped while Windows env vars remain active, start `arg-luna serve` again or run `arg-luna uninstall --apply` to clear `HKCU\Environment` immediately.
 
 ## Quickstart
 

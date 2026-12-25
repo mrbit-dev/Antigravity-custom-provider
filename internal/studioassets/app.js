@@ -60,6 +60,9 @@
       'provider.custom_heading': 'Custom Provider / Proxy',
       'provider.save_btn': 'Save Provider',
       'account.title': 'Accounts & Multi-Account Pool',
+      'account.chatgpt_login': 'Sign in with ChatGPT (Web)',
+      'account.chatgpt_waiting': 'Waiting for browser sign-in...',
+      'account.chatgpt_done': 'Connected ChatGPT account',
       'account.reset_cooldowns': 'Reset cooldowns',
       'account.pool_options': 'Pool strategy, add account & OAuth PKCE',
       'activity.all': 'All',
@@ -145,6 +148,9 @@
       'provider.custom_heading': 'Custom Provider / Proxy',
       'provider.save_btn': 'Lưu Provider',
       'account.title': 'Tài khoản & Multi-Account Pool',
+      'account.chatgpt_login': 'Đăng nhập ChatGPT (Web)',
+      'account.chatgpt_waiting': 'Đang chờ đăng nhập trên trình duyệt...',
+      'account.chatgpt_done': 'Đã kết nối tài khoản ChatGPT',
       'account.reset_cooldowns': 'Reset cooldown',
       'account.pool_options': 'Chiến lược xoay vòng, thêm tài khoản & OAuth PKCE',
       'activity.all': 'Tất cả',
@@ -1006,6 +1012,50 @@
       toast('Saved account ' + id, 'ok');
       loadAll();
     }
+  };
+  let chatgptPollTimer = null;
+  const stopChatGPTPoll = () => {
+    if (chatgptPollTimer) { clearInterval(chatgptPollTimer); chatgptPollTimer = null; }
+  };
+  document.getElementById('chatgptLoginBtn').onclick = async () => {
+    stopChatGPTPoll();
+    const box = document.getElementById('chatgptLoginStatus');
+    box.classList.remove('hidden');
+    box.textContent = t('account.chatgpt_waiting');
+    const res = await api('/api/v1/accounts/chatgpt/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ openBrowser: true })
+    });
+    if (!res.ok || !res.data || !res.data.authorizeUrl) {
+      box.textContent = (res.data && res.data.error) || 'Failed to start ChatGPT login';
+      toast(box.textContent, 'err');
+      return;
+    }
+    box.textContent = '';
+    box.appendChild(el('span', { text: t('account.chatgpt_waiting') + ' ' }));
+    box.appendChild(el('a', { href: res.data.authorizeUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Open Sign-In URL' }));
+    let attempts = 0;
+    chatgptPollTimer = setInterval(async () => {
+      attempts++;
+      if (attempts > 120) {
+        stopChatGPTPoll();
+        box.textContent = 'Sign-in timed out. Click to retry.';
+        return;
+      }
+      const st = await api('/api/v1/accounts/chatgpt/status');
+      if (!st.ok || !st.data) return;
+      if (st.data.status === 'completed') {
+        stopChatGPTPoll();
+        box.classList.add('hidden');
+        box.textContent = '';
+        toast(t('account.chatgpt_done') + (st.data.email ? ': ' + st.data.email : ''), 'ok');
+        loadAll();
+      } else if (st.data.status === 'failed') {
+        stopChatGPTPoll();
+        box.textContent = st.data.error || 'ChatGPT sign-in failed';
+        toast(box.textContent, 'err');
+      }
+    }, 1500);
   };
   document.getElementById('startOAuthBtn').onclick = async () => {
     const profile = document.getElementById('oauthProfileInput').value.trim();

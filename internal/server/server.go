@@ -87,6 +87,9 @@ type Server struct {
 	cloudDailyURL string
 	cloudProdURL  string
 	aiCodeURL     string
+	chatgptMu     sync.Mutex
+	chatgptCancel context.CancelFunc
+	chatgptState  chatgptLoginState
 }
 
 func New(cfg config.Config, r *router.Router, t *telemetry.Store, log *slog.Logger) *Server {
@@ -154,6 +157,8 @@ func NewWithStore(cfg config.Config, st *config.Store, r *router.Router, t *tele
 	mux.Handle("/api/v1/accounts/strategy", s.requireAdmin(http.HandlerFunc(s.updateAccountStrategy)))
 	mux.Handle("/api/v1/accounts/reset", s.requireAdmin(http.HandlerFunc(s.resetAccounts)))
 	mux.Handle("/api/v1/accounts/oauth/start", s.requireAdmin(http.HandlerFunc(s.startOAuth)))
+	mux.Handle("/api/v1/accounts/chatgpt/login", s.requireAdmin(http.HandlerFunc(s.startChatGPTLogin)))
+	mux.Handle("/api/v1/accounts/chatgpt/status", s.requireAdmin(http.HandlerFunc(s.chatGPTLoginStatus)))
 	mux.Handle("/api/v1/stats", s.requireAdmin(http.HandlerFunc(s.statsStatus)))
 	mux.Handle("/api/v1/activity", s.requireAdmin(http.HandlerFunc(s.activityStatus)))
 	mux.Handle("/api/v1/mcp", s.requireAdmin(http.HandlerFunc(s.mcpHTTP)))

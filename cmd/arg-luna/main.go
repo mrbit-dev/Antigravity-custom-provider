@@ -174,6 +174,8 @@ func run(args []string) error {
 		return json.NewEncoder(os.Stdout).Encode(res)
 	case "accounts":
 		return runAccounts(args[1:], store)
+	case "chatgpt":
+		return runChatGPT(args[1:], store)
 	case "update":
 		return runUpdate(args[1:])
 	case "service-descriptor":
@@ -688,6 +690,82 @@ func runAgy(args []string, store *config.Store) error {
 	}
 	cmd.Env = env
 	return cmd.Run()
+}
+
+func runChatGPT(args []string, store *config.Store) error {
+	if len(args) == 0 || isHelpFlag(args[0]) {
+		fmt.Println("usage: arg-luna chatgpt login [--no-browser]")
+		return nil
+	}
+	if args[0] != "login" {
+		return fmt.Errorf("chatgpt: unknown subcommand %q (use login)", args[0])
+	}
+	openBrowser := true
+	for _, arg := range args[1:] {
+		switch {
+		case isHelpFlag(arg):
+			fmt.Println("usage: arg-luna chatgpt login [--no-browser]")
+			return nil
+		case arg == "--no-browser":
+			openBrowser = false
+		default:
+			return fmt.Errorf("chatgpt login: unknown flag %q (use --help)", arg)
+		}
+	}
+	authCfg := auth.DefaultChatGPTAuthConfig()
+	pkce, err := auth.NewPKCE()
+	if err != nil {
+		return err
+	}
+	authURL, err := auth.ChatGPTAuthorizeURL(authCfg, pkce)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "Open this URL to sign in with ChatGPT:")
+	fmt.Fprintln(os.Stderr, authURL)
+	if openBrowser {
+		_ = auth.OpenBrowser(authURL)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	cb, err := auth.WaitForCallback(ctx, authCfg.RedirectURI, pkce.State, 3*time.Minute)
+	if err != nil {
+		return err
+	}
+	client := &http.Client{Timeout: 30 * time.Second}
+	tok, err := auth.ExchangeCode(ctx, client, authCfg.TokenURL, authCfg.ClientID, authCfg.RedirectURI, cb.Code, pkce)
+	if err != nil {
+		return err
+	}
+	c, err := store.Load()
+	if err != nil {
+		return err
+	}
+	next, meta, email, _, plan := auth.ApplyChatGPTLoginConfig(c, authCfg, tok)
+	var tokenStore auth.TokenStore
+	if next.Accounts.StorageBackend != "memory" {
+		if st, stErr := auth.OpenDefaultTokenStore(filepath.Dir(store.Path()), next.Accounts.StorageBackend); stErr == nil {
+			tokenStore = st
+		}
+	}
+	mgr := auth.NewManager(tokenStore, time.Duration(next.Accounts.CooldownSec)*time.Second)
+	mgr.SyncFromConfig(ctx, next.Accounts)
+	if err := mgr.AddAccount(ctx, meta, tok); err != nil {
+		return err
+	}
+	if err := next.Validate(); err != nil {
+		return err
+	}
+	if err := store.Save(next); err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(map[string]any{
+		"ok":        true,
+		"accountId": meta.ID,
+		"email":     email,
+		"plan":      plan,
+		"provider":  "chatgpt",
+	})
 }
 
 func runAccounts(args []string, store *config.Store) error {

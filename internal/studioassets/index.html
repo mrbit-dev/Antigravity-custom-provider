@@ -239,8 +239,12 @@
       <div class="card">
         <div class="ch">
           <span class="ch-title"><span data-i18n="account.title">Accounts &amp; Multi-Account Pool</span> <span class="badge b-gray" id="acct-pool-badge">0 active</span></span>
-          <button type="button" class="btn btn-sm" id="resetCooldownsBtn" data-i18n="account.reset_cooldowns">Reset cooldowns</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-primary btn-sm" id="chatgptLoginBtn" data-i18n="account.chatgpt_login">Sign in with ChatGPT (Web)</button>
+            <button type="button" class="btn btn-sm" id="resetCooldownsBtn" data-i18n="account.reset_cooldowns">Reset cooldowns</button>
+          </div>
         </div>
+        <div id="chatgptLoginStatus" class="mut hidden" style="margin-bottom:8px;"></div>
         <div id="accountsList" class="list-rows"></div>
         <details class="disclosure">
           <summary data-i18n="account.pool_options">Pool strategy, add account &amp; OAuth PKCE</summary>

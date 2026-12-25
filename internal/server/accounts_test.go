@@ -6,10 +6,14 @@ import (
 	"arg-luna/internal/protocol"
 	"arg-luna/internal/router"
 	"arg-luna/internal/telemetry"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -198,3 +202,99 @@ func TestAccountsCRUDStrategyOAuthAnd429Failover(t *testing.T) {
 }
 
 func ptrInt64(value int64) *int64 { return &value }
+
+func TestChatGPTWebOAuthFlow(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.json")
+	t.Setenv("ARG_LUNA_CONFIG", cfgPath)
+	t.Setenv("ARG_LUNA_STORAGE_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cbPort := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+	cbURI := fmt.Sprintf("http://127.0.0.1:%d/auth/callback", cbPort)
+	t.Setenv("ARG_LUNA_CHATGPT_REDIRECT_URI", cbURI)
+
+	payload := base64.RawURLEncoding.EncodeToString([]byte(`{"email":"oauth@example.test","https://api.openai.com/auth":{"chatgpt_account_id":"acct_web_1","chatgpt_plan_type":"plus"}}`))
+	jwtToken := "eyJhbGciOiJSUzI1NiJ9." + payload + ".sig"
+
+	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"access_token":  jwtToken,
+			"refresh_token": "rt-secret-web",
+			"token_type":    "Bearer",
+			"expires_in":    3600,
+		})
+	}))
+	defer tokenSrv.Close()
+	t.Setenv("ARG_LUNA_CHATGPT_TOKEN_URL", tokenSrv.URL)
+
+	cfg := config.Default()
+	rt, _ := router.New(cfg)
+	s := NewWithStore(cfg, config.NewStore(cfgPath), rt, &telemetry.Store{}, slog.Default())
+
+	loginReq := httptest.NewRequest(http.MethodPost, "/api/v1/accounts/chatgpt/login", strings.NewReader(`{"openBrowser":false}`))
+	loginReq.RemoteAddr = "127.0.0.1:12345"
+	loginRec := httptest.NewRecorder()
+	s.http.Handler.ServeHTTP(loginRec, loginReq)
+	if loginRec.Code != http.StatusOK {
+		t.Fatalf("start login: %d %s", loginRec.Code, loginRec.Body.String())
+	}
+	var startResp struct {
+		OK           bool   `json:"ok"`
+		Status       string `json:"status"`
+		AuthorizeURL string `json:"authorizeUrl"`
+		State        string `json:"state"`
+		RedirectURI  string `json:"redirectUri"`
+	}
+	if err := json.Unmarshal(loginRec.Body.Bytes(), &startResp); err != nil {
+		t.Fatal(err)
+	}
+	if !startResp.OK || startResp.Status != "pending" || !strings.Contains(startResp.AuthorizeURL, "code_challenge_method=S256") {
+		t.Fatalf("unexpected start response: %+v", startResp)
+	}
+
+	// Simulate browser OAuth redirect once loopback listener is ready.
+	var cbResp *http.Response
+	for i := 0; i < 20; i++ {
+		cbResp, err = http.Get(startResp.RedirectURI + "?code=auth-code-123&state=" + url.QueryEscape(startResp.State))
+		if err == nil {
+			cbResp.Body.Close()
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if err != nil || cbResp.StatusCode != http.StatusOK {
+		t.Fatalf("callback failed: err=%v resp=%+v", err, cbResp)
+	}
+
+	var statusResp struct {
+		Status    string `json:"status"`
+		Email     string `json:"email"`
+		Plan      string `json:"plan"`
+		AccountID string `json:"accountId"`
+		Error     string `json:"error"`
+	}
+	for i := 0; i < 40; i++ {
+		stReq := httptest.NewRequest(http.MethodGet, "/api/v1/accounts/chatgpt/status", nil)
+		stReq.RemoteAddr = "127.0.0.1:12345"
+		stRec := httptest.NewRecorder()
+		s.http.Handler.ServeHTTP(stRec, stReq)
+		_ = json.Unmarshal(stRec.Body.Bytes(), &statusResp)
+		if statusResp.Status == "completed" || statusResp.Status == "failed" {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if statusResp.Status != "completed" || statusResp.Email != "oauth@example.test" || statusResp.Plan != "plus" {
+		t.Fatalf("unexpected chatgpt login status: %+v", statusResp)
+	}
+	rawCfg, _ := os.ReadFile(cfgPath)
+	if strings.Contains(string(rawCfg), "rt-secret-web") || !strings.Contains(string(rawCfg), `"chatgpt"`) {
+		t.Fatalf("unexpected config persistence: %s", rawCfg)
+	}
+}

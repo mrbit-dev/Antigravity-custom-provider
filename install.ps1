@@ -9,7 +9,25 @@ if ($version -notmatch 'go1\.(2[2-9]|[3-9][0-9])') { throw "Unsupported Go versi
 if ($PSCmdlet.ShouldProcess($InstallDir, 'build and install arg-luna')) {
   New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
   $dest = Join-Path $InstallDir 'arg-luna.exe'
-  & go build -trimpath -ldflags '-s -w' -o $dest (Join-Path $root 'cmd\arg-luna')
+  $buildVer = ''
+  $git = Get-Command git -ErrorAction SilentlyContinue
+  if ($git) {
+    $tag = (& git -C $root describe --tags --abbrev=0 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $tag) {
+      $buildVer = ($tag.Trim() -replace '^v', '')
+    }
+  }
+  $ldflags = '-s -w'
+  if ($buildVer) { $ldflags = "$ldflags -X arg-luna/internal/buildinfo.Version=$buildVer" }
+
+  if (Test-Path $dest) {
+    Get-CimInstance Win32_Process -Filter "Name='arg-luna.exe'" -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -match '\sserve(\s|$)' } |
+      ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Milliseconds 200
+  }
+
+  & go build -trimpath -ldflags $ldflags -o $dest (Join-Path $root 'cmd\arg-luna')
   if ($LASTEXITCODE -ne 0) { throw 'Go build failed.' }
 
   $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')

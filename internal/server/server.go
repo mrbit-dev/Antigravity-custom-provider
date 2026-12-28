@@ -144,6 +144,8 @@ func NewWithStore(cfg config.Config, st *config.Store, r *router.Router, t *tele
 	mux.Handle("/api/v1/reload", s.requireAdmin(http.HandlerFunc(s.reload)))
 	mux.Handle("/api/v1/antigravity/sync", s.requireAdmin(http.HandlerFunc(s.syncAntigravity)))
 	mux.Handle("/api/v1/antigravity/status", s.requireAdmin(http.HandlerFunc(s.antigravityStatus)))
+	mux.Handle("/api/v1/agents/status", s.requireAdmin(http.HandlerFunc(s.agentsStatus)))
+	mux.Handle("/api/v1/agents/sync", s.requireAdmin(http.HandlerFunc(s.syncAgent)))
 	mux.Handle("/api/v1/detect-local", s.requireAdmin(http.HandlerFunc(s.detectLocal)))
 	mux.Handle("/api/v1/presets", s.requireAdmin(http.HandlerFunc(s.listPresets)))
 	mux.Handle("/api/v1/providers/from-preset", s.requireAdmin(http.HandlerFunc(s.addProviderFromPreset)))

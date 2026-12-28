@@ -1,6 +1,7 @@
 package server
 
 import (
+	"arg-luna/internal/agents"
 	"arg-luna/internal/antigravity"
 	"arg-luna/internal/buildinfo"
 	"arg-luna/internal/config"
@@ -263,6 +264,37 @@ func (s *Server) shutdownServer(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(150 * time.Millisecond)
 		fn()
 	}()
+}
+
+func (s *Server) agentsStatus(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	cfg, _ := s.current()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":     true,
+		"agents": agents.StatusAll(cfg),
+	})
+}
+
+func (s *Server) syncAgent(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	cfg, _ := s.current()
+	var in agents.SyncOptions
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid agent sync payload"})
+		return
+	}
+	res, err := agents.Sync(cfg, in)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (s *Server) detectLocal(w http.ResponseWriter, r *http.Request) {

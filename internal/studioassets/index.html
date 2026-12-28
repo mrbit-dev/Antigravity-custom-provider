@@ -247,27 +247,50 @@
 
     <!-- TAB 3: CONNECT -->
     <section class="panel" id="panel-connect" role="tabpanel" aria-labelledby="tabbtn-connect">
-      <div class="card">
-        <div class="ch">
-          <span class="ch-title" data-i18n="provider.add_heading">Add API provider</span>
-          <div class="segmented" id="preset-cat-seg">
-            <button type="button" class="seg-btn active" data-preset-cat="all">All</button>
-            <button type="button" class="seg-btn" data-preset-cat="cloud">Cloud</button>
-            <button type="button" class="seg-btn" data-preset-cat="local">Local</button>
+      <div class="summary-strip">
+        <div class="summary-tile">
+          <span class="summary-tile-label" data-i18n="connect.sum_providers">Connected providers</span>
+          <span class="summary-tile-val" id="connect-sum-prov">0</span>
+        </div>
+        <div class="summary-tile">
+          <span class="summary-tile-label" data-i18n="connect.sum_accounts">Pooled accounts</span>
+          <span class="summary-tile-val" id="connect-sum-acct">0</span>
+        </div>
+        <div class="summary-tile">
+          <span class="summary-tile-label" data-i18n="connect.sum_local">Local runtimes</span>
+          <span class="summary-tile-val" id="connect-sum-local">—</span>
+        </div>
+      </div>
+
+      <!-- ZONE 1: QUICK PRESETS -->
+      <div class="zone-card">
+        <div class="zone-head">
+          <div class="zone-title-wrap">
+            <div class="zone-title-row">
+              <span class="zone-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16"><path d="M8.5 2L3.5 9h4l-.5 5 5-7h-4l.5-5z"/></svg></span>
+              <span class="zone-title" data-i18n="provider.add_heading">1. Quick Cloud &amp; Local Presets</span>
+              <span class="badge b-primary">19 Presets</span>
+            </div>
+            <div class="zone-desc" data-i18n="provider.add_desc">Fastest way to connect OpenRouter, OpenAI, Anthropic, DeepSeek, Groq, Gemini, etc. Pick a preset and paste your API key (encrypted at rest).</div>
+          </div>
+          <div class="zone-actions">
+            <div class="segmented" id="preset-cat-seg">
+              <button type="button" class="seg-btn active" data-preset-cat="all">All</button>
+              <button type="button" class="seg-btn" data-preset-cat="cloud">Cloud</button>
+              <button type="button" class="seg-btn" data-preset-cat="local">Local</button>
+            </div>
           </div>
         </div>
-        <div class="mut" style="margin-bottom:10px;" data-i18n="provider.add_desc">Pick from 19 built-in presets or scan Ollama, LM Studio, vLLM, and llama.cpp locally.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <select id="presetSelect" aria-label="API provider preset" style="flex:1;min-width:190px;"></select>
+          <select id="presetSelect" aria-label="API provider preset" style="flex:1;min-width:200px;"></select>
           <button type="button" class="btn btn-primary btn-sm" id="addPresetBtn" data-i18n="provider.add_btn">Add provider</button>
-          <button type="button" class="btn btn-sm" id="scanLocalBtn" data-i18n="provider.detect_local">Detect local</button>
         </div>
         <div class="grid-2" style="margin-top:10px;">
           <div class="field"><label for="presetApiKey" data-i18n="provider.api_key">API Key (optional, stored encrypted)</label><input id="presetApiKey" type="password" autocomplete="off" placeholder="sk-... (stored encrypted)"></div>
           <div class="field"><label for="presetModels" data-i18n="provider.models_opt">Models (comma-separated, optional)</label><input id="presetModels" type="text" placeholder="auto-fetch or preset default"></div>
         </div>
         <details class="disclosure">
-          <summary data-i18n="provider.preset_opts">Advanced preset overrides &amp; local quick-sync</summary>
+          <summary data-i18n="provider.preset_opts">Advanced preset overrides (Base URL / OS Env Var / Auto-fetch)</summary>
           <div class="disclosure-body grid-2">
             <div class="field"><label for="presetBaseUrl">Base URL Override</label><input id="presetBaseUrl" type="text" placeholder="uses preset URL"></div>
             <div class="field"><label for="presetKeyEnv">API Key Env (OS variable name)</label><input id="presetKeyEnv" type="text" placeholder="uses preset env var"></div>
@@ -276,24 +299,51 @@
             <span class="toggle-label" data-i18n="provider.auto_fetch">Auto-fetch /models when Models field is empty</span>
             <label class="switch"><input id="presetAutoFetch" type="checkbox" checked><span class="switch-track"></span></label>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+        </details>
+      </div>
+
+      <!-- ZONE 2: LOCAL RUNTIME DISCOVERY -->
+      <div class="zone-card">
+        <div class="zone-head">
+          <div class="zone-title-wrap">
+            <div class="zone-title-row">
+              <span class="zone-icon ok" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M5 13h6M8 11v2"/></svg></span>
+              <span class="zone-title" data-i18n="local.heading">2. Local Runtime Auto-Discovery</span>
+              <span class="badge b-ok">Offline / Free</span>
+            </div>
+            <div class="zone-desc" data-i18n="local.desc">Scan localhost for running Ollama, LM Studio, vLLM, or llama.cpp servers and import their models with one click — no API key needed.</div>
+          </div>
+          <div class="zone-actions">
+            <button type="button" class="btn btn-sm" id="scanLocalBtn" data-i18n="provider.detect_local">Scan local</button>
             <button type="button" class="btn btn-sm" id="addLocalBtn" data-i18n="provider.add_detected">Quick Add Detected</button>
             <button type="button" class="btn btn-primary btn-sm" id="addSyncLocalBtn" data-i18n="provider.add_sync_detected">Add &amp; Sync All</button>
           </div>
-        </details>
-        <div id="localRuntimesList" class="list-rows" style="margin-top:8px;"></div>
+        </div>
+        <div id="localRuntimesList" class="list-rows">
+          <div class="mut" data-i18n="local.empty">Click "Scan local" to probe Ollama (11434), LM Studio (1234), vLLM (8000), and llama.cpp (8080).</div>
+        </div>
       </div>
 
-      <div class="card">
-        <div class="ch"><span class="ch-title" data-i18n="provider.custom_heading">Custom Provider / Proxy</span></div>
+      <!-- ZONE 3: CUSTOM PROVIDER / PROXY -->
+      <div class="zone-card">
+        <div class="zone-head">
+          <div class="zone-title-wrap">
+            <div class="zone-title-row">
+              <span class="zone-icon warn" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M4.5 11.5l-1 1a2.1 2.1 0 1 1-3-3l1-1M11.5 4.5l1-1a2.1 2.1 0 1 1 3 3l-1 1"/></svg></span>
+              <span class="zone-title" data-i18n="provider.custom_heading">3. Custom Provider / Proxy Gateway</span>
+              <span class="badge b-gray">OpenAI / Anthropic / Responses</span>
+            </div>
+            <div class="zone-desc" data-i18n="provider.custom_desc">Attach any self-hosted proxy, corporate LLM gateway, or compatible API endpoint by Base URL and API key. Leave Initial Model empty to auto-fetch from /models.</div>
+          </div>
+        </div>
         <div class="grid-2">
-          <div class="field"><label for="customProvId">Provider ID</label><input id="customProvId" type="text" placeholder="my-provider"></div>
+          <div class="field"><label for="customProvId">Provider ID</label><input id="customProvId" type="text" placeholder="my-proxy"></div>
           <div class="field"><label for="customProvApi">API Format</label>
             <select id="customProvApi">
-              <option value="openai-compatible">openai-compatible</option>
-              <option value="openai">openai</option>
-              <option value="openai-responses">openai-responses</option>
-              <option value="anthropic">anthropic</option>
+              <option value="openai-compatible">openai-compatible (/v1/chat/completions)</option>
+              <option value="openai">openai (official OpenAI)</option>
+              <option value="openai-responses">openai-responses (/v1/responses)</option>
+              <option value="anthropic">anthropic (/v1/messages)</option>
               <option value="kiro">kiro</option>
             </select>
           </div>
@@ -306,15 +356,23 @@
           <span class="toggle-label" data-i18n="provider.auto_fetch">Auto-fetch /models when Initial Model is empty</span>
           <label class="switch"><input id="customProvAutoFetch" type="checkbox" checked><span class="switch-track"></span></label>
         </div>
-        <div style="margin-top:8px;display:flex;justify-content:flex-end;">
+        <div style="margin-top:10px;display:flex;justify-content:flex-end;">
           <button type="button" class="btn btn-primary btn-sm" id="addCustomProvBtn" data-i18n="provider.save_btn">Save Provider</button>
         </div>
       </div>
 
-      <div class="card">
-        <div class="ch">
-          <span class="ch-title"><span data-i18n="account.title">Accounts &amp; Multi-Account Pool</span> <span class="badge b-gray" id="acct-pool-badge">0 active</span></span>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+      <!-- ZONE 4: ACCOUNTS & MULTI-ACCOUNT POOL -->
+      <div class="zone-card">
+        <div class="zone-head">
+          <div class="zone-title-wrap">
+            <div class="zone-title-row">
+              <span class="zone-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16"><circle cx="8" cy="5.5" r="2.75"/><path d="M2.5 13.5c.8-2.4 3-3.5 5.5-3.5s4.7 1.1 5.5 3.5"/></svg></span>
+              <span class="zone-title" data-i18n="account.title">4. Accounts, ChatGPT Web OAuth &amp; Multi-Account Pool</span>
+              <span class="badge b-gray" id="acct-pool-badge">0 configured</span>
+            </div>
+            <div class="zone-desc" data-i18n="account.desc">Sign in with a paid ChatGPT Plus/Pro/Team account via browser OAuth PKCE, or pool multiple accounts per provider with automatic rotation and 429 cooldowns.</div>
+          </div>
+          <div class="zone-actions">
             <button type="button" class="btn btn-primary btn-sm" id="chatgptLoginBtn" data-i18n="account.chatgpt_login">Sign in with ChatGPT (Web)</button>
             <button type="button" class="btn btn-sm" id="resetCooldownsBtn" data-i18n="account.reset_cooldowns">Reset cooldowns</button>
           </div>
@@ -322,7 +380,7 @@
         <div id="chatgptLoginStatus" class="mut hidden" style="margin-bottom:8px;"></div>
         <div id="accountsList" class="list-rows"></div>
         <details class="disclosure">
-          <summary data-i18n="account.pool_options">Pool strategy, add account &amp; OAuth PKCE</summary>
+          <summary data-i18n="account.pool_options">Pool strategy, manual account &amp; OAuth PKCE</summary>
           <div class="disclosure-body">
             <div class="grid-2">
               <div class="field"><label for="acctStrategy">Selection Strategy</label>
@@ -353,7 +411,20 @@
         </details>
       </div>
 
-      <div id="configuredProvidersList" class="grid-1"></div>
+      <!-- ZONE 5: ACTIVE PROVIDERS -->
+      <div class="zone-card">
+        <div class="zone-head">
+          <div class="zone-title-wrap">
+            <div class="zone-title-row">
+              <span class="zone-icon ok" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg></span>
+              <span class="zone-title" data-i18n="connect.active_heading">5. Configured Providers</span>
+              <span class="badge b-ok" id="configured-prov-badge">0</span>
+            </div>
+            <div class="zone-desc" data-i18n="connect.active_desc">Manage providers currently saved in Arg-Luna. Refresh model catalogs via Fetch Models or delete unused providers.</div>
+          </div>
+        </div>
+        <div id="configuredProvidersList"></div>
+      </div>
     </section>
 
     <!-- TAB 4: MORE -->
@@ -366,59 +437,120 @@
 
       <!-- SUBVIEW 1: ACTIVITY -->
       <div class="subview active" id="sub-activity" role="tabpanel" aria-labelledby="subbtn-activity">
+        <div class="subtab-banner">
+          <span data-i18n="activity.desc">Live request inspector showing every call routed through the gateway with status codes, token usage, latency, streaming flags, and upstream error details.</span>
+          <span class="badge b-gray" id="activity-summary-badge">0 events</span>
+        </div>
         <div class="toolbar">
           <div class="segmented" id="feed-qf">
             <button type="button" class="seg-btn active" data-q="" data-i18n="activity.all">All</button>
             <button type="button" class="seg-btn" data-q="err" data-i18n="activity.errors">Errors</button>
             <button type="button" class="seg-btn" data-q="stream" data-i18n="activity.stream">Stream</button>
           </div>
-          <label class="search" style="max-width:240px;">
+          <label class="search" style="max-width:260px;">
             <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/></svg>
             <input type="search" id="feed-search" placeholder="Filter endpoint, model, status..." autocomplete="off">
           </label>
         </div>
-        <div class="card" style="padding:4px 14px;">
-          <div class="list-rows" id="activityTable"></div>
+        <div class="card" style="padding:8px 12px;overflow-x:auto;">
+          <div id="activityTable"></div>
         </div>
       </div>
 
       <!-- SUBVIEW 2: ROUTING -->
       <div class="subview" id="sub-routing" role="tabpanel" aria-labelledby="subbtn-routing">
         <div class="pipe-strip">
-          <span class="pipe-node">Direct lookup</span><span>›</span>
-          <span class="pipe-node">Slot aliases</span><span>›</span>
-          <span class="pipe-node">Account pool</span><span>›</span>
-          <span class="pipe-node">Fallback</span>
+          <div class="pipe-step">
+            <div class="pipe-node"><span class="pipe-num">1</span><span data-i18n="pipe.s1">Direct lookup</span></div>
+            <div class="pipe-desc" data-i18n="pipe.s1_desc">Match exact model ID or custom alias first.</div>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-node"><span class="pipe-num">2</span><span data-i18n="pipe.s2">Role slots</span></div>
+            <div class="pipe-desc" data-i18n="pipe.s2_desc">Map Orchestrator, Executor, Swarm virtual names.</div>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-node"><span class="pipe-num">3</span><span data-i18n="pipe.s3">Account pool</span></div>
+            <div class="pipe-desc" data-i18n="pipe.s3_desc">Pick healthy account and skip 429 cooldowns.</div>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-node"><span class="pipe-num">4</span><span data-i18n="pipe.s4">Auto fallback</span></div>
+            <div class="pipe-desc" data-i18n="pipe.s4_desc">Retry next model in chain on 429 / 5xx errors.</div>
+          </div>
         </div>
 
-        <div class="card">
-          <div class="ch"><span class="ch-title" data-i18n="routing.title">Smart routing &amp; Antigravity slots</span></div>
+        <div class="zone-card">
+          <div class="zone-head">
+            <div class="zone-title-wrap">
+              <div class="zone-title-row">
+                <span class="zone-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16"><path d="M2 4h5l2 4-2 4H2M9 8h5M12 6l2 2-2 2"/></svg></span>
+                <span class="zone-title" data-i18n="routing.default_card">Default Model &amp; Fallback Chain</span>
+              </div>
+              <div class="zone-desc" data-i18n="routing.default_desc">Choose which model answers when a client omits or uses an unknown model name, and define backup models if the primary hits rate limits or outages.</div>
+            </div>
+          </div>
           <div class="grid-2">
-            <div class="field"><label for="rtDefaultModel">Default model</label><input id="rtDefaultModel" type="text"></div>
-            <div class="field"><label for="rtFallbackOrder">Fallback order (comma-separated)</label><input id="rtFallbackOrder" type="text" placeholder="model-a, model-b"></div>
+            <div class="field">
+              <label for="rtDefaultModel">Default model</label>
+              <input id="rtDefaultModel" type="text" placeholder="e.g. openrouter/free">
+              <div class="field-hint" data-i18n="routing.default_hint">Used as primary fallback and default target for agent integrations.</div>
+            </div>
+            <div class="field">
+              <label for="rtFallbackOrder">Fallback order (comma-separated)</label>
+              <input id="rtFallbackOrder" type="text" placeholder="model-a, model-b">
+              <div class="field-hint" data-i18n="routing.fallback_hint">Tried in order when primary returns 429 or 5xx.</div>
+            </div>
+          </div>
+          <div class="divider"></div>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label" data-i18n="routing.fallback">Automatic fallback on 429 / 5xx</div>
+              <div class="field-hint" data-i18n="routing.fallback_sub">Seamlessly switches to the next healthy route instead of failing immediately.</div>
+            </div>
+            <label class="switch"><input id="rtFallback" type="checkbox"><span class="switch-track"></span></label>
+          </div>
+        </div>
+
+        <div class="zone-card">
+          <div class="zone-head">
+            <div class="zone-title-wrap">
+              <div class="zone-title-row">
+                <span class="zone-icon ok" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg></span>
+                <span class="zone-title" data-i18n="routing.slots_card">Antigravity Virtual Role Slots</span>
+              </div>
+              <div class="zone-desc" data-i18n="routing.slots_desc">Assign dedicated models to Orchestrator, Executor, and Swarm roles so complex planning and fast coding tasks use different providers.</div>
+            </div>
+          </div>
+          <div class="grid-2">
             <div class="field"><label for="agyOrch">Orchestrator slot</label><input id="agyOrch" type="text" placeholder="e.g. claude-sonnet-4-5"></div>
             <div class="field"><label for="agyExec">Executor slot</label><input id="agyExec" type="text" placeholder="e.g. gpt-4.1"></div>
             <div class="field"><label for="agySwarm">Swarm slot</label><input id="agySwarm" type="text" placeholder="e.g. deepseek-chat"></div>
           </div>
           <div class="divider"></div>
           <div class="toggle-row">
-            <div><div class="toggle-label" data-i18n="routing.fallback">Automatic fallback on 429 / 5xx</div></div>
-            <label class="switch"><input id="rtFallback" type="checkbox"><span class="switch-track"></span></label>
-          </div>
-          <div class="toggle-row">
-            <div><div class="toggle-label" data-i18n="routing.role_meta">Inject Cloud Code role metadata</div></div>
+            <div>
+              <div class="toggle-label" data-i18n="routing.role_meta">Inject Cloud Code role metadata</div>
+              <div class="field-hint" data-i18n="routing.role_sub">Tags Antigravity Cloud Code requests with slot role hints.</div>
+            </div>
             <label class="switch"><input id="agyRoleMap" type="checkbox"><span class="switch-track"></span></label>
           </div>
         </div>
 
-        <div class="card">
-          <div class="ch"><span class="ch-title" data-i18n="routing.guardrails">Guardrails</span></div>
+        <div class="zone-card">
+          <div class="zone-head">
+            <div class="zone-title-wrap">
+              <div class="zone-title-row">
+                <span class="zone-icon warn" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16"><path d="M8 1.5l5.5 2.5v4c0 3.2-2.3 5.5-5.5 6.5-3.2-1-5.5-3.3-5.5-6.5V4L8 1.5z"/></svg></span>
+                <span class="zone-title" data-i18n="routing.guardrails">Guardrails &amp; Protection</span>
+              </div>
+              <div class="zone-desc" data-i18n="routing.guardrails_desc">Protect upstream quotas and prevent runaway loops with per-minute rate limits, concurrency caps, and bounded retries.</div>
+            </div>
+          </div>
           <div class="grid-2">
             <div class="field"><label for="grRpm">Max requests / min</label><input id="grRpm" type="number" min="0"></div>
             <div class="field"><label for="grConcurrent">Max concurrent</label><input id="grConcurrent" type="number" min="1"></div>
             <div class="field"><label for="grRetries">Retries (0–5)</label><input id="grRetries" type="number" min="0" max="5"></div>
           </div>
-          <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+          <div style="margin-top:12px;display:flex;justify-content:flex-end;">
             <button type="button" class="btn btn-primary btn-sm" id="saveRoutingBtn" data-i18n="common.save_apply">Save &amp; Apply</button>
           </div>
         </div>
@@ -426,13 +558,28 @@
 
       <!-- SUBVIEW 3: INTEGRATION -->
       <div class="subview" id="sub-integration" role="tabpanel" aria-labelledby="subbtn-integration">
-        <div class="card">
-          <div class="ch"><span class="ch-title" data-i18n="integration.title">Antigravity integration</span></div>
-          <div id="sync-status-box" class="mut" style="margin-bottom:10px;">Checking targets...</div>
+        <div class="zone-card">
+          <div class="zone-head">
+            <div class="zone-title-wrap">
+              <div class="zone-title-row">
+                <span class="zone-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11M2.5 8h11"/></svg></span>
+                <span class="zone-title" data-i18n="integration.title">1. Antigravity Integration (App / IDE / CLI / Hub)</span>
+              </div>
+              <div class="zone-desc" data-i18n="integration.desc">Strictly opt-in 4-point integration: settings.json, Windows User Env, Luna Studio Plugin + Sidecar, and OS auto-start. Clicking Remove cleanly detaches all 4 points.</div>
+            </div>
+          </div>
+
+          <div class="status-grid-4">
+            <div class="status-tile"><span class="status-tile-k">Integration</span><span class="status-tile-v" id="st-agy-state">—</span></div>
+            <div class="status-tile"><span class="status-tile-k">Windows Env</span><span class="status-tile-v" id="st-agy-winenv">—</span></div>
+            <div class="status-tile"><span class="status-tile-k">Plugin</span><span class="status-tile-v" id="st-agy-plugin">—</span></div>
+            <div class="status-tile"><span class="status-tile-k">Cloud Code</span><span class="status-tile-v" id="st-agy-cc">—</span></div>
+          </div>
+
           <div class="grid-1">
             <div class="field"><label for="syncTarget" data-i18n="integration.target">Sync target</label>
               <select id="syncTarget">
-                <option value="all" selected>all (CLI + Hub + App + IDE + WinEnv)</option>
+                <option value="all" selected>all (App + IDE + CLI + Hub + WinEnv + Plugin + Auto-start)</option>
                 <option value="app">app (Antigravity Desktop App)</option>
                 <option value="ide">ide (Antigravity IDE)</option>
                 <option value="cli">cli (agy CLI)</option>
@@ -456,14 +603,34 @@
             <button type="button" class="btn btn-danger btn-sm" id="syncRemoveBtn" data-i18n="integration.remove">Remove integration</button>
             <button type="button" class="btn btn-sm" id="saveSlotsBtn" data-i18n="integration.save_modes">Save modes</button>
           </div>
+
+          <details class="disclosure">
+            <summary data-i18n="integration.snippet">Generated Antigravity settings.json snippet</summary>
+            <div class="disclosure-body">
+              <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
+                <button type="button" class="btn btn-sm" id="btn-copy-snippet" data-i18n="common.copy">Copy</button>
+              </div>
+              <pre id="agy-snippet-pre">{}</pre>
+            </div>
+          </details>
         </div>
 
-        <div class="card">
-          <div class="ch">
-            <span class="ch-title" data-i18n="integration.snippet">Generated settings.json snippet</span>
-            <button type="button" class="btn btn-sm" id="btn-copy-snippet" data-i18n="common.copy">Copy</button>
+        <!-- SECTION 2: EXTERNAL CODING AGENTS -->
+        <div class="zone-card">
+          <div class="zone-head">
+            <div class="zone-title-wrap">
+              <div class="zone-title-row">
+                <span class="zone-icon ok" aria-hidden="true"><svg class="icon" viewBox="0 0 16 16"><path d="M5 4L2 8l3 4M11 4l3 4-3 4M9.5 3l-3 10"/></svg></span>
+                <span class="zone-title" data-i18n="agents.title">2. Other Coding Agents (Claude Code, Codex CLI, OpenCode)</span>
+                <span class="badge b-primary" id="agents-count-badge">3 supported</span>
+              </div>
+              <div class="zone-desc" data-i18n="agents.desc">Connect external CLI agents to your local Arg-Luna gateway independently. Nothing is modified until you click Apply; every edit creates a .arg-luna.bak backup and Remove restores your original settings.</div>
+            </div>
+            <div class="zone-actions">
+              <button type="button" class="btn btn-sm" id="refreshAgentsBtn" data-i18n="agents.rescan">Rescan</button>
+            </div>
           </div>
-          <pre id="agy-snippet-pre">{}</pre>
+          <div id="agentsList" class="agent-list"></div>
         </div>
       </div>
     </section>

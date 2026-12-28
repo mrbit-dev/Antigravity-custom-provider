@@ -72,32 +72,60 @@
       'pager.prev': '← Prev',
       'pager.next': 'Next →',
       'pager.showing': 'Showing',
-      'provider.add_heading': 'Add API provider',
-      'provider.add_desc': 'Pick from 19 built-in presets or scan Ollama, LM Studio, vLLM, and llama.cpp locally.',
+      'connect.sum_providers': 'Connected providers',
+      'connect.sum_accounts': 'Pooled accounts',
+      'connect.sum_local': 'Local runtimes',
+      'connect.active_heading': '5. Configured Providers',
+      'connect.active_desc': 'Manage providers currently saved in Arg-Luna. Refresh model catalogs via Fetch Models or delete unused providers.',
+      'provider.add_heading': '1. Quick Cloud & Local Presets',
+      'provider.add_desc': 'Fastest way to connect OpenRouter, OpenAI, Anthropic, DeepSeek, Groq, Gemini, etc. Pick a preset and paste your API key (encrypted at rest).',
       'provider.add_btn': 'Add provider',
-      'provider.detect_local': 'Detect local',
+      'provider.detect_local': 'Scan local',
       'provider.api_key': 'API Key (optional, stored encrypted)',
       'provider.models_opt': 'Models (comma-separated, optional)',
-      'provider.preset_opts': 'Advanced preset overrides & local quick-sync',
+      'provider.preset_opts': 'Advanced preset overrides (Base URL / OS Env Var / Auto-fetch)',
       'provider.auto_fetch': 'Auto-fetch /models when Models field is empty',
       'provider.add_detected': 'Quick Add Detected',
       'provider.add_sync_detected': 'Add & Sync All',
-      'provider.custom_heading': 'Custom Provider / Proxy',
+      'local.heading': '2. Local Runtime Auto-Discovery',
+      'local.desc': 'Scan localhost for running Ollama, LM Studio, vLLM, or llama.cpp servers and import their models with one click — no API key needed.',
+      'local.empty': 'Click "Scan local" to probe Ollama (11434), LM Studio (1234), vLLM (8000), and llama.cpp (8080).',
+      'provider.custom_heading': '3. Custom Provider / Proxy Gateway',
+      'provider.custom_desc': 'Attach any self-hosted proxy, corporate LLM gateway, or compatible API endpoint by Base URL and API key. Leave Initial Model empty to auto-fetch from /models.',
       'provider.save_btn': 'Save Provider',
-      'account.title': 'Accounts & Multi-Account Pool',
+      'account.title': '4. Accounts, ChatGPT Web OAuth & Multi-Account Pool',
+      'account.desc': 'Sign in with a paid ChatGPT Plus/Pro/Team account via browser OAuth PKCE, or pool multiple accounts per provider with automatic rotation and 429 cooldowns.',
       'account.chatgpt_login': 'Sign in with ChatGPT (Web)',
       'account.chatgpt_waiting': 'Waiting for browser sign-in...',
       'account.chatgpt_done': 'Connected ChatGPT account',
       'account.reset_cooldowns': 'Reset cooldowns',
-      'account.pool_options': 'Pool strategy, add account & OAuth PKCE',
+      'account.pool_options': 'Pool strategy, manual account & OAuth PKCE',
+      'activity.desc': 'Live request inspector showing every call routed through the gateway with status codes, token usage, latency, streaming flags, and upstream error details.',
       'activity.all': 'All',
       'activity.errors': 'Errors',
       'activity.stream': 'Stream',
-      'routing.title': 'Smart routing & Antigravity slots',
+      'pipe.s1': 'Direct lookup',
+      'pipe.s1_desc': 'Match exact model ID or custom alias first.',
+      'pipe.s2': 'Role slots',
+      'pipe.s2_desc': 'Map Orchestrator, Executor, Swarm virtual names.',
+      'pipe.s3': 'Account pool',
+      'pipe.s3_desc': 'Pick healthy account and skip 429 cooldowns.',
+      'pipe.s4': 'Auto fallback',
+      'pipe.s4_desc': 'Retry next model in chain on 429 / 5xx errors.',
+      'routing.default_card': 'Default Model & Fallback Chain',
+      'routing.default_desc': 'Choose which model answers when a client omits or uses an unknown model name, and define backup models if the primary hits rate limits or outages.',
+      'routing.default_hint': 'Used as primary fallback and default target for agent integrations.',
+      'routing.fallback_hint': 'Tried in order when primary returns 429 or 5xx.',
       'routing.fallback': 'Automatic fallback on 429 / 5xx',
+      'routing.fallback_sub': 'Seamlessly switches to the next healthy route instead of failing immediately.',
+      'routing.slots_card': 'Antigravity Virtual Role Slots',
+      'routing.slots_desc': 'Assign dedicated models to Orchestrator, Executor, and Swarm roles so complex planning and fast coding tasks use different providers.',
       'routing.role_meta': 'Inject Cloud Code role metadata',
-      'routing.guardrails': 'Guardrails',
-      'integration.title': 'Antigravity integration',
+      'routing.role_sub': 'Tags Antigravity Cloud Code requests with slot role hints.',
+      'routing.guardrails': 'Guardrails & Protection',
+      'routing.guardrails_desc': 'Protect upstream quotas and prevent runaway loops with per-minute rate limits, concurrency caps, and bounded retries.',
+      'integration.title': '1. Antigravity Integration (App / IDE / CLI / Hub)',
+      'integration.desc': 'Strictly opt-in 4-point integration: settings.json, Windows User Env, Luna Studio Plugin + Sidecar, and OS auto-start. Clicking Remove cleanly detaches all 4 points.',
       'integration.target': 'Sync target',
       'integration.unlock_orch': 'Unlock Orchestrator mode (inject gemini-pro-orchestrator)',
       'integration.gateway_mode': 'Gateway Mode (custom-only ~/.gemini/config/config.json — hides native Google models)',
@@ -105,7 +133,10 @@
       'integration.apply': 'Apply integration',
       'integration.remove': 'Remove integration',
       'integration.save_modes': 'Save modes',
-      'integration.snippet': 'Generated settings.json snippet',
+      'integration.snippet': 'Generated Antigravity settings.json snippet',
+      'agents.title': '2. Other Coding Agents (Claude Code, Codex CLI, OpenCode)',
+      'agents.desc': 'Connect external CLI agents to your local Arg-Luna gateway independently. Nothing is modified until you click Apply; every edit creates a .arg-luna.bak backup and Remove restores your original settings.',
+      'agents.rescan': 'Rescan',
       'transfer.title': 'Redacted configuration transfer',
       'transfer.desc': 'Credential values are cleared in exports. Existing encrypted secrets are preserved on matching providers.',
       'transfer.export': 'Export',
@@ -190,32 +221,60 @@
       'pager.prev': '← Trước',
       'pager.next': 'Sau →',
       'pager.showing': 'Hiển thị',
-      'provider.add_heading': 'Thêm nhà cung cấp API',
-      'provider.add_desc': 'Chọn từ 19 preset dựng sẵn hoặc quét Ollama, LM Studio, vLLM, llama.cpp trên máy.',
+      'connect.sum_providers': 'Nhà cung cấp đã nối',
+      'connect.sum_accounts': 'Tài khoản trong pool',
+      'connect.sum_local': 'Runtime cục bộ',
+      'connect.active_heading': '5. Nhà cung cấp đã kết nối',
+      'connect.active_desc': 'Quản lý các nhà cung cấp đang lưu trong Arg-Luna. Bấm Fetch Models để làm mới danh sách hoặc xoá khi không dùng nữa.',
+      'provider.add_heading': '1. Kết nối nhanh bằng Preset (Cloud & Local)',
+      'provider.add_desc': 'Cách nhanh nhất để gắn OpenRouter, OpenAI, Anthropic, DeepSeek, Groq, Gemini... Chỉ cần chọn hãng và dán API key (được mã hoá an toàn trên máy).',
       'provider.add_btn': 'Thêm provider',
       'provider.detect_local': 'Quét local',
       'provider.api_key': 'API Key (tuỳ chọn, lưu mã hoá)',
       'provider.models_opt': 'Models (cách nhau dấu phẩy, tuỳ chọn)',
-      'provider.preset_opts': 'Tuỳ chỉnh nâng cao & đồng bộ nhanh local',
+      'provider.preset_opts': 'Tuỳ chỉnh nâng cao (Base URL / Biến môi trường / Tự tải /models)',
       'provider.auto_fetch': 'Tự động tải /models nếu bỏ trống Models',
       'provider.add_detected': 'Thêm nhanh đã quét',
       'provider.add_sync_detected': 'Thêm & Đồng bộ tất cả',
-      'provider.custom_heading': 'Custom Provider / Proxy',
+      'local.heading': '2. Tự động dò Model chạy Local trên máy',
+      'local.desc': 'Quét localhost tìm Ollama, LM Studio, vLLM hoặc llama.cpp đang chạy và nhập toàn bộ model chỉ với 1 bấm — hoàn toàn miễn phí, không cần API key.',
+      'local.empty': 'Bấm "Quét local" để kiểm tra Ollama (11434), LM Studio (1234), vLLM (8000) và llama.cpp (8080).',
+      'provider.custom_heading': '3. Custom Provider / Proxy riêng',
+      'provider.custom_desc': 'Gắn bất kỳ proxy nội bộ hoặc dịch vụ tương thích OpenAI / Anthropic / Responses API bằng Base URL và API key. Bỏ trống Initial Model để tự tải từ /models.',
       'provider.save_btn': 'Lưu Provider',
-      'account.title': 'Tài khoản & Multi-Account Pool',
+      'account.title': '4. Tài khoản, Đăng nhập ChatGPT Web & Multi-Account Pool',
+      'account.desc': 'Đăng nhập ChatGPT Plus/Pro/Team qua trình duyệt (OAuth PKCE) hoặc gộp nhiều tài khoản để tự xoay vòng và tự cooldown khi gặp giới hạn 429.',
       'account.chatgpt_login': 'Đăng nhập ChatGPT (Web)',
       'account.chatgpt_waiting': 'Đang chờ đăng nhập trên trình duyệt...',
       'account.chatgpt_done': 'Đã kết nối tài khoản ChatGPT',
       'account.reset_cooldowns': 'Reset cooldown',
-      'account.pool_options': 'Chiến lược xoay vòng, thêm tài khoản & OAuth PKCE',
+      'account.pool_options': 'Chiến lược xoay vòng, thêm tài khoản thủ công & OAuth PKCE',
+      'activity.desc': 'Nhật ký thời gian thực ghi lại mọi request đi qua gateway kèm mã HTTP, lượng token, độ trễ, chế độ stream và chi tiết lỗi phía upstream.',
       'activity.all': 'Tất cả',
       'activity.errors': 'Lỗi',
       'activity.stream': 'Stream',
-      'routing.title': 'Định tuyến thông minh & slot Antigravity',
+      'pipe.s1': 'Tra cứu trực tiếp',
+      'pipe.s1_desc': 'Khớp đúng ID model hoặc bí danh (alias) trước tiên.',
+      'pipe.s2': 'Slot vai trò',
+      'pipe.s2_desc': 'Ánh xạ tên ảo Orchestrator, Executor, Swarm.',
+      'pipe.s3': 'Account pool',
+      'pipe.s3_desc': 'Chọn tài khoản khả dụng, bỏ qua tài khoản đang cooldown.',
+      'pipe.s4': 'Tự động dự phòng',
+      'pipe.s4_desc': 'Tự chuyển sang model kế tiếp khi gặp lỗi 429 / 5xx.',
+      'routing.default_card': 'Model mặc định & Chuỗi dự phòng (Fallback)',
+      'routing.default_desc': 'Chọn model trả lời mặc định khi client không chỉ định rõ và danh sách model dự phòng khi model chính bị giới hạn tốc độ hoặc lỗi máy chủ.',
+      'routing.default_hint': 'Dùng làm model dự phòng chính và mặc định khi tích hợp agent.',
+      'routing.fallback_hint': 'Thử lần lượt theo thứ tự khi model chính trả 429 hoặc 5xx.',
       'routing.fallback': 'Tự động dự phòng khi gặp 429 / 5xx',
+      'routing.fallback_sub': 'Tự chuyển sang tuyến khoẻ tiếp theo thay vì báo lỗi ngay.',
+      'routing.slots_card': 'Slot vai trò ảo cho Antigravity',
+      'routing.slots_desc': 'Phân công model riêng cho từng vai trò Orchestrator, Executor và Swarm để tối ưu giữa lập kế hoạch và viết code nhanh.',
       'routing.role_meta': 'Chèn metadata vai trò Cloud Code',
-      'routing.guardrails': 'Giới hạn & An toàn',
-      'integration.title': 'Tích hợp Antigravity',
+      'routing.role_sub': 'Gắn gợi ý vai trò vào các request Cloud Code của Antigravity.',
+      'routing.guardrails': 'Giới hạn & Bảo vệ (Guardrails)',
+      'routing.guardrails_desc': 'Bảo vệ hạn mức API và tránh vòng lặp vô hạn bằng giới hạn request/phút, số luồng đồng thời và số lần thử lại tối đa.',
+      'integration.title': '1. Tích hợp Antigravity (App / IDE / CLI / Hub)',
+      'integration.desc': 'Tích hợp chủ động tại 4 vị trí: settings.json, Windows User Env, Plugin Luna Studio + Sidecar và tự khởi động cùng hệ thống. Bấm Gỡ tích hợp sẽ tháo sạch cả 4 vị trí.',
       'integration.target': 'Đích đồng bộ',
       'integration.unlock_orch': 'Mở khoá Orchestrator (bơm gemini-pro-orchestrator)',
       'integration.gateway_mode': 'Chế độ Gateway (chỉ custom model — ẩn model Google gốc)',
@@ -223,7 +282,10 @@
       'integration.apply': 'Áp dụng tích hợp',
       'integration.remove': 'Gỡ tích hợp',
       'integration.save_modes': 'Lưu chế độ',
-      'integration.snippet': 'Đoạn settings.json được tạo',
+      'integration.snippet': 'Đoạn cấu hình settings.json của Antigravity',
+      'agents.title': '2. Tích hợp Agent khác (Claude Code, Codex CLI, OpenCode)',
+      'agents.desc': 'Kết nối độc lập các coding agent khác trên máy về gateway cục bộ Arg-Luna. Không tự sửa file khi chưa bấm Áp dụng; luôn sao lưu .arg-luna.bak và khôi phục nguyên trạng khi bấm Gỡ.',
+      'agents.rescan': 'Quét lại',
       'transfer.title': 'Xuất / Nhập cấu hình (đã ẩn key)',
       'transfer.desc': 'Key được xoá khỏi bản xuất. Khi nhập lại cùng provider, key mã hoá hiện có vẫn được giữ nguyên.',
       'transfer.export': 'Xuất file',
@@ -261,6 +323,7 @@
     runtimes: null,
     activity: [],
     agyStatus: null,
+    agents: [],
     dirtyRouting: false
   };
 
@@ -499,7 +562,7 @@
   };
 
   async function loadAll() {
-    const [ov, cfg, st, sr, pr, ac, act, agy] = await Promise.all([
+    const [ov, cfg, st, sr, pr, ac, act, agy, agts] = await Promise.all([
       api('/api/v1/overview'),
       api('/api/v1/config'),
       api('/api/v1/stats'),
@@ -507,7 +570,8 @@
       api('/api/v1/presets'),
       api('/api/v1/accounts'),
       api('/api/v1/activity'),
-      api('/api/v1/antigravity/status')
+      api('/api/v1/antigravity/status'),
+      api('/api/v1/agents/status')
     ]);
 
     const offlineAlert = document.getElementById('alert-offline');
@@ -529,6 +593,7 @@
     if (ac.ok) state.accounts = ac.data;
     if (act.ok && act.data && Array.isArray(act.data.events)) state.activity = act.data.events;
     if (agy.ok) state.agyStatus = agy.data;
+    if (agts.ok && agts.data && Array.isArray(agts.data.agents)) state.agents = agts.data.agents;
 
     renderSummary();
     renderModelsTab();
@@ -1227,8 +1292,11 @@
     updatePresetPlaceholders();
 
     const rtBox = document.getElementById('localRuntimesList');
-    rtBox.textContent = '';
     if (Array.isArray(state.runtimes)) {
+      rtBox.textContent = '';
+      const onlineCnt = state.runtimes.filter(x => x.reachable).length;
+      const sumLoc = document.getElementById('connect-sum-local');
+      if (sumLoc) sumLoc.textContent = onlineCnt + ' / ' + state.runtimes.length + ' online';
       state.runtimes.forEach(rt => {
         rtBox.appendChild(el('div', { className: 'list-row' }, [
           el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
@@ -1250,6 +1318,8 @@
     acctList.textContent = '';
     const accts = Array.isArray(ac.accounts) ? ac.accounts : [];
     document.getElementById('acct-pool-badge').textContent = accts.length + ' configured';
+    const sumAcct = document.getElementById('connect-sum-acct');
+    if (sumAcct) sumAcct.textContent = String(accts.length);
     if (accts.length === 0) {
       acctList.appendChild(el('div', { className: 'mut', text: 'No pooled accounts yet. Providers use encrypted inline keys or env vars automatically.' }));
     } else {
@@ -1259,7 +1329,7 @@
           el('div', { style: 'display:flex;align-items:center;gap:7px;flex-wrap:wrap;' }, [
             el('strong', { text: a.id }),
             el('span', { className: 'badge b-gray', text: a.provider || '-' }),
-            a.plan ? el('span', { className: 'badge b-ok', text: a.plan }) : null,
+            a.plan ? el('span', { className: 'badge ' + (a.plan === 'free' ? 'b-warn' : 'b-ok'), text: a.plan }) : null,
             el('span', { className: 'mut', text: (a.email || a.label || '') + ' · ' + cdTxt })
           ]),
           el('div', { style: 'display:flex;gap:6px;' }, [
@@ -1287,13 +1357,21 @@
     const provBox = document.getElementById('configuredProvidersList');
     provBox.textContent = '';
     const provs = (state.config && state.config.providers) || [];
-    provs.forEach(p => {
-      provBox.appendChild(el('div', { className: 'card' }, [
-        el('div', { className: 'ch', style: 'margin-bottom:0;' }, [
-          el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
-            el('span', { className: 'ch-title', text: p.name || p.id }),
+    const sumProv = document.getElementById('connect-sum-prov');
+    if (sumProv) sumProv.textContent = String(provs.length);
+    const cfgProvBadge = document.getElementById('configured-prov-badge');
+    if (cfgProvBadge) cfgProvBadge.textContent = String(provs.length);
+    if (provs.length === 0) {
+      provBox.appendChild(el('div', { className: 'mut', text: 'No providers saved yet. Use Zone 1, 2, or 3 above to add one.' }));
+    } else {
+      provs.forEach(p => {
+        const allM = p.models || [];
+        const onM = allM.filter(m => m.enabled).length;
+        provBox.appendChild(el('div', { className: 'prov-item-card' }, [
+          el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;' }, [
+            el('strong', { text: p.name || p.id }),
             el('span', { className: 'badge b-gray', text: p.api }),
-            el('span', { className: 'badge b-gray', text: ((p.models && p.models.length) || 0) + ' models' }),
+            el('span', { className: 'badge ' + (onM > 0 ? 'b-ok' : 'b-gray'), text: onM + '/' + allM.length + ' on' }),
             p.apiKeyEnv ? el('span', { className: 'badge b-warn', text: '$' + p.apiKeyEnv }) : null,
             el('span', { className: 'mut mono', text: p.baseUrl })
           ]),
@@ -1304,7 +1382,7 @@
                 body: JSON.stringify({ providerId: p.id, save: true })
               });
               logDiag('POST /api/v1/providers/fetch-models (' + p.id + ')', res);
-              if (res.ok && res.data && res.data.ok) { toast('Fetched models', 'ok'); loadAll(); }
+              if (res.ok && res.data && res.data.ok) { toast('Fetched ' + (res.data.models || []).length + ' models', 'ok'); loadAll(); }
               else toast('Fetch failed: ' + ((res.data && res.data.error) || ('HTTP ' + res.status)), 'err');
             }}),
             el('button', { type: 'button', className: 'btn btn-sm btn-danger', text: 'Delete', onclick: () => {
@@ -1317,9 +1395,9 @@
               });
             }})
           ])
-        ])
-      ]));
-    });
+        ]));
+      });
+    }
   }
 
   document.getElementById('scanLocalBtn').onclick = async () => {
@@ -1519,20 +1597,44 @@
         (ev.provider || '').toLowerCase().includes(fq) ||
         String(ev.status).includes(fq));
     }
+    const actBadge = document.getElementById('activity-summary-badge');
+    if (actBadge) actBadge.textContent = items.length + ' events';
+
     if (items.length === 0) {
-      actBox.appendChild(el('div', { style: 'padding:12px 0;', className: 'mut', text: 'No matching operational events.' }));
+      actBox.appendChild(el('div', { style: 'padding:12px 4px;', className: 'mut', text: 'No matching operational events.' }));
     } else {
+      const tbl = el('table', { className: 'recent-table' });
+      tbl.appendChild(el('thead', {}, [el('tr', {}, [
+        el('th', { text: 'Status' }),
+        el('th', { text: 'Endpoint' }),
+        el('th', { text: 'Provider / Model' }),
+        el('th', { text: 'Tokens' }),
+        el('th', { text: 'Latency' })
+      ])]));
+      const tbody = el('tbody');
       items.forEach(ev => {
-        actBox.appendChild(el('div', { className: 'list-row' }, [
-          el('div', { style: 'display:flex;align-items:center;gap:7px;flex-wrap:wrap;' }, [
-            el('span', { className: 'badge ' + (ev.status < 400 ? 'b-ok' : 'b-err'), text: String(ev.status) }),
-            el('strong', { text: ev.endpoint || '-' }),
-            el('span', { className: 'mono', text: (ev.provider || '-') + '/' + (ev.model || '-') }),
-            ev.stream ? el('span', { className: 'badge b-primary', text: 'stream' }) : null
+        const ok = ev.status > 0 && ev.status < 400 && !ev.error;
+        const flags = [];
+        if (ev.stream) flags.push(el('span', { className: 'badge b-primary', text: 'stream' }));
+        if (ev.fallback) flags.push(el('span', { className: 'badge b-warn', text: 'fallback' }));
+        tbody.appendChild(el('tr', {}, [
+          el('td', {}, [el('span', { className: 'badge ' + (ok ? 'b-ok' : 'b-err'), text: String(ev.status || 0) })]),
+          el('td', {}, [
+            el('div', { style: 'display:flex;align-items:center;gap:5px;flex-wrap:wrap;' }, [
+              el('span', { className: 'mono', text: ev.endpoint || '-' }),
+              ...flags
+            ])
           ]),
-          el('span', { className: 'mut mono', text: ev.latencyMs + 'ms · ' + (ev.totalTokens || 0) + ' tok' + (ev.error ? ' · ' + ev.error : '') })
+          el('td', {}, [
+            el('div', { className: 'mono', text: (ev.provider || '-') + '/' + (ev.model || '-') }),
+            ev.error ? el('div', { style: 'color:var(--luna-error);font-size:11px;margin-top:2px;', text: ev.error }) : null
+          ]),
+          el('td', { className: 'mono', text: formatCompact(ev.totalTokens || 0) }),
+          el('td', { className: 'mono', text: (ev.latencyMs || 0) + 'ms' })
         ]));
       });
+      tbl.appendChild(tbody);
+      actBox.appendChild(tbl);
     }
 
     const cfg = state.config || {};
@@ -1558,20 +1660,148 @@
     const cc = agySt.cloudCode || (state.overview && state.overview.cloudCode) || {};
     const we = agySt.winEnv || (state.overview && state.overview.winEnv) || {};
     const plug = agySt.plugin || {};
-    const ccLine = cc.lastCatalogStatus
-      ? ('CloudCode: HTTP ' + cc.lastCatalogStatus + ' (injected=' + (cc.injectedModels || 0) + ', native=' + (cc.nativeModels ?? '-') + ')')
-      : 'CloudCode: awaiting first Antigravity catalog fetch';
-    const winLine = we.supported
-      ? ('WinEnv: ' + (we.active ? ('active -> ' + (we.endpoint || '')) : 'inactive'))
-      : 'WinEnv: N/A';
-    const plugLine = 'Plugin: ' + (plug.valid ? 'installed' : 'not installed');
-    document.getElementById('sync-status-box').textContent = ccLine + ' | ' + winLine + ' | ' + plugLine;
+    const stState = document.getElementById('st-agy-state');
+    if (stState) {
+      const disabled = Boolean(agy.integrationDisabled);
+      stState.textContent = disabled ? 'Detached' : 'Active';
+      stState.className = 'status-tile-v ' + (disabled ? 'warn' : 'ok');
+    }
+    const stWin = document.getElementById('st-agy-winenv');
+    if (stWin) {
+      stWin.textContent = we.supported ? (we.active ? 'Active' : 'Inactive') : 'N/A';
+      stWin.className = 'status-tile-v ' + (we.active ? 'ok' : '');
+    }
+    const stPlug = document.getElementById('st-agy-plugin');
+    if (stPlug) {
+      stPlug.textContent = plug.valid ? 'Installed' : 'Not installed';
+      stPlug.className = 'status-tile-v ' + (plug.valid ? 'ok' : '');
+    }
+    const stCC = document.getElementById('st-agy-cc');
+    if (stCC) {
+      stCC.textContent = cc.lastCatalogStatus
+        ? ('HTTP ' + cc.lastCatalogStatus + ' (' + (cc.injectedModels || 0) + ' custom)')
+        : 'Waiting';
+      stCC.className = 'status-tile-v ' + (cc.lastCatalogStatus === 200 ? 'ok' : '');
+    }
 
     if (agySt.snippet) {
       document.getElementById('agy-snippet-pre').textContent = typeof agySt.snippet === 'string'
         ? agySt.snippet
         : JSON.stringify(agySt.snippet, null, 2);
     }
+
+    // Render External Coding Agents (Claude Code, Codex CLI, OpenCode)
+    const agList = document.getElementById('agentsList');
+    if (agList) {
+      agList.textContent = '';
+      const agents = Array.isArray(state.agents) ? state.agents : [];
+      const enabledModels = [];
+      ((cfg && cfg.providers) || []).forEach(p => {
+        if (!p.enabled) return;
+        (p.models || []).forEach(m => {
+          if (m.enabled && !m.hidden) enabledModels.push(m.alias || m.id);
+        });
+      });
+      const agBadge = document.getElementById('agents-count-badge');
+      if (agBadge) {
+        const integratedCount = agents.filter(a => a.integrated).length;
+        agBadge.textContent = integratedCount + '/' + agents.length + ' integrated';
+      }
+      if (agents.length === 0) {
+        agList.appendChild(el('div', { className: 'mut', text: 'Loading agent integration status...' }));
+      } else {
+        agents.forEach(ag => {
+          const modelSel = el('select', { 'aria-label': ag.name + ' model' });
+          const opts = new Set(enabledModels);
+          if (ag.activeModel) opts.add(ag.activeModel);
+          if (rt.defaultModel) opts.add(rt.defaultModel);
+          if (opts.size === 0) opts.add('gpt-4.1');
+          Array.from(opts).forEach(m => {
+            modelSel.appendChild(el('option', { value: m, text: m }));
+          });
+          if (ag.activeModel) modelSel.value = ag.activeModel;
+          else if (rt.defaultModel && opts.has(rt.defaultModel)) modelSel.value = rt.defaultModel;
+
+          const runAgentSync = async (dryRun, remove) => {
+            const payload = { agent: ag.id, model: modelSel.value, dryRun, remove };
+            const res = await api('/api/v1/agents/sync', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            logDiag('POST /api/v1/agents/sync (' + ag.id + ')', res);
+            if (!res.ok) {
+              toast((res.data && res.data.error) || ('HTTP ' + res.status), 'err');
+              return;
+            }
+            if (dryRun) {
+              toast(ag.name + ' preview: changed=' + Boolean(res.data && res.data.changed), 'ok');
+            } else if (remove) {
+              toast('Removed ' + ag.name + ' integration', 'ok');
+              loadAll();
+            } else {
+              toast('Applied ' + ag.name + ' integration (' + modelSel.value + ')', 'ok');
+              loadAll();
+            }
+          };
+
+          const snipPre = el('pre', { text: ag.snippet || '' });
+          const snipDet = el('details', { className: 'disclosure' }, [
+            el('summary', { text: 'Config snippet (' + ag.endpoint + ')' }),
+            el('div', { className: 'disclosure-body' }, [
+              el('div', { style: 'display:flex;justify-content:flex-end;margin-bottom:6px;' }, [
+                el('button', { type: 'button', className: 'btn btn-sm', text: t('common.copy'), onclick: async () => {
+                  try { await navigator.clipboard.writeText(ag.snippet || ''); toast('Copied ' + ag.name + ' snippet', 'ok'); } catch (_) {}
+                }})
+              ]),
+              snipPre
+            ])
+          ]);
+
+          const card = el('div', { className: 'agent-card' }, [
+            el('div', { className: 'agent-card-head' }, [
+              el('div', { style: 'display:flex;flex-direction:column;gap:3px;min-width:0;' }, [
+                el('div', { className: 'agent-card-title' }, [
+                  el('span', { text: ag.name }),
+                  el('span', { className: 'badge b-gray', text: ag.protocol }),
+                  el('span', { className: 'badge ' + (ag.detected ? 'b-primary' : 'b-gray'), text: ag.detected ? 'Detected' : 'Not found' }),
+                  el('span', { className: 'badge ' + (ag.integrated ? 'b-ok' : 'b-gray'), text: ag.integrated ? ('Integrated' + (ag.activeModel ? ': ' + ag.activeModel : '')) : 'Not integrated' })
+                ]),
+                el('div', { className: 'agent-card-path', text: ag.configPath }),
+                ag.notes ? el('div', { className: 'field-hint', text: ag.notes }) : null
+              ])
+            ]),
+            el('div', { className: 'agent-card-controls' }, [
+              el('div', { className: 'field agent-model-field' }, [
+                el('label', { text: 'Target Model' }),
+                modelSel
+              ]),
+              el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
+                el('button', { type: 'button', className: 'btn btn-sm', text: 'Preview', onclick: () => runAgentSync(true, false) }),
+                el('button', { type: 'button', className: 'btn btn-primary btn-sm', text: 'Apply', onclick: () => runAgentSync(false, false) }),
+                el('button', { type: 'button', className: 'btn btn-danger btn-sm', text: 'Remove', onclick: () => {
+                  askConfirm('Remove ' + ag.name + ' integration', 'Remove Arg-Luna entries from ' + ag.configPath + ' and restore original settings?', 'Remove', () => runAgentSync(false, true));
+                }})
+              ])
+            ]),
+            snipDet
+          ]);
+          agList.appendChild(card);
+        });
+      }
+    }
+  }
+
+  const refreshAgentsBtn = document.getElementById('refreshAgentsBtn');
+  if (refreshAgentsBtn) {
+    refreshAgentsBtn.onclick = async () => {
+      const res = await api('/api/v1/agents/status');
+      if (res.ok && res.data && Array.isArray(res.data.agents)) {
+        state.agents = res.data.agents;
+        renderMoreTab();
+        toast('Rescanned external agents', 'ok');
+      }
+    };
   }
 
   document.getElementById('feed-qf').onclick = (e) => {

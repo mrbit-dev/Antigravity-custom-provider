@@ -146,11 +146,11 @@ func TestSyncAppPreservesRealKeyCreatesBackupAndCleanRemove(t *testing.T) {
 	raw, _ := os.ReadFile(appPath)
 	var doc map[string]any
 	_ = json.Unmarshal(raw, &doc)
-	if doc["jetski.cloudCodeUrl"] != "http://127.0.0.1:24180" {
+	if doc["jetski.cloudCodeUrl"] != "http://127.0.0.1:27128" {
 		t.Fatalf("missing jetski.cloudCodeUrl: %v", doc)
 	}
 	env := doc["codeiumDev.languageServerEnv"].(map[string]any)
-	if env["GEMINI_API_KEY"] != "real-user-key" || env["MY_VAR"] != "1" || env["GOOGLE_GEMINI_BASE_URL"] != "http://127.0.0.1:24180" || env["AICODE_ENDPOINT_URL"] != "http://127.0.0.1:24180" {
+	if env["GEMINI_API_KEY"] != "real-user-key" || env["MY_VAR"] != "1" || env["GOOGLE_GEMINI_BASE_URL"] != "http://127.0.0.1:27128" || env["AICODE_ENDPOINT_URL"] != "http://127.0.0.1:27128" {
 		t.Fatalf("unexpected env merge: %+v", env)
 	}
 

@@ -67,32 +67,32 @@
 Adds `arg-luna` to your binary directory (`%LOCALAPPDATA%\arg-luna\bin` on Windows, `~/.local/bin` on Linux/macOS), sets up the background startup service, installs the official **Luna Studio** sidecar plugin (`~/.gemini/config/plugins/arg-luna`), and synchronizes Antigravity App, IDE, Hub, and CLI.
 
 > [!NOTE]
-> Something look wrong after setup? Run `arg-luna doctor` to probe live routes, `arg-luna verify` to inspect every link in the Antigravity picker chain, or open **Luna Studio** at `http://127.0.0.1:24180/studio`.
+> Something look wrong after setup? Run `arg-luna doctor` to probe live routes, `arg-luna verify` to inspect every link in the Antigravity picker chain, or open **Luna Studio** at `http://127.0.0.1:27128/studio`.
 
 ## Luna Studio Screenshots
 
-> Embedded bilingual web UI (`EN | VI`, instant Light/Dark toggle, one-click Shutdown) served at `http://127.0.0.1:24180/studio` and inside Antigravity as an official sidecar plugin.
+> Embedded bilingual web UI (`EN | VI`, instant Light/Dark toggle, one-click Shutdown) served at `http://127.0.0.1:27128/studio` and inside Antigravity as an official sidecar plugin.
 
-| **Models — Search, Filters, Bulk Toggles & Pagination** | **Connect — 19 Presets, Local Discovery, Proxy & OAuth Pool** |
+| **Catalog — Search, Filters, Bulk Toggles & Pagination** | **Providers — 19 Presets, Local Discovery, Proxy & OAuth Pool** |
 | :---: | :---: |
-| ![Luna Studio Models](docs/screenshots/studio-models.png) | ![Luna Studio Connect](docs/screenshots/studio-connect.png) |
+| ![Luna Studio Catalog](docs/screenshots/studio-models.png) | ![Luna Studio Providers](docs/screenshots/studio-connect.png) |
 | Filter by `All / Enabled / Disabled / Free`, bulk enable/disable large catalogs like OpenRouter (450+ models), 10-per-page pagination, live `Probe` & `Tool Test`. | 5 clear zones: Cloud/Local Presets, Ollama/LM Studio/vLLM auto-discovery, Custom Proxy, ChatGPT Web OAuth PKCE & Multi-Account Pool. |
 
-| **Usage — Live KPIs, Traffic/Token Trends & Circuit Breakers** | **Integration — Antigravity, Claude Code, Codex CLI & OpenCode** |
+| **Telemetry — Live KPIs, Traffic/Token Trends & Circuit Breakers** | **Orchestrate › Agent Bridge — Antigravity, Claude Code, Codex & OpenCode** |
 | :---: | :---: |
-| ![Luna Studio Usage](docs/screenshots/studio-usage.png) | ![Luna Studio Integration](docs/screenshots/studio-integration.png) |
+| ![Luna Studio Telemetry](docs/screenshots/studio-usage.png) | ![Luna Studio Agent Bridge](docs/screenshots/studio-integration.png) |
 | Real-time request/error KPIs, cache hit rate, P50/P95 latency, 24h/14d Requests & Tokens chart, token composition bar, top models, and JSON/CSV export. | Strictly opt-in 4-point Antigravity sync (Apply/Remove symmetry) plus one-click Preview/Apply/Remove for **Claude Code**, **OpenAI Codex CLI**, and **OpenCode**. |
 
 ## What it does
 
 **Arg-Luna is an independent, clean-room local gateway and sidecar plugin for Google Antigravity**, built with **zero third-party Go dependencies** (pure Go 1.22+ standard library).
 
-It runs on `127.0.0.1:24180` (with automatic single-port HTTP + loopback TLS/HTTP2 multiplexing for `CLOUD_CODE_URL` / `GOOGLE_GEMINI_BASE_URL` / `AICODE_ENDPOINT_URL`) and connects your custom APIs, proxies, and local LLMs into Antigravity **in Mixed Mode** alongside native Google models:
+It runs on `127.0.0.1:27128` (with automatic single-port HTTP + loopback TLS/HTTP2 multiplexing for `CLOUD_CODE_URL` / `GOOGLE_GEMINI_BASE_URL` / `AICODE_ENDPOINT_URL`) and connects your custom APIs, proxies, and local LLMs into Antigravity **in Mixed Mode** alongside native Google models:
 
 - **Never patches Antigravity binaries** (`Antigravity.app`, `app.asar`, `language_server` remain untouched so official auto-updates and signatures keep working).
 - **Never reads or extracts Google OAuth tokens** — native Gemini/Claude traffic passes straight through to upstream Cloud Code (`daily-cloudcode-pa.googleapis.com` -> `cloudcode-pa.googleapis.com`) with your normal session while Arg-Luna merges your custom models into `fetchAvailableModels` and `orchestrator-model-roles`.
 - **Full tool-calling & Gemini translation**: accepts Antigravity Gemini payloads (`parametersJsonSchema`, `system_instruction`, `toolConfig`, `safetySettings`), normalizes uppercase schema types, pairs multi-turn `functionResponse` turns cleanly, and assembles streamed OpenAI `tool_calls` fragments into complete Gemini `functionCall` parts with valid `thoughtSignature` and `finishReason: "STOP"`.
-- **Official Sidecar Plugin (`Luna Studio`) + MCP bridge**: embedded 5-tab bilingual UI (`EN | VI`, Light/Dark/Auto Antigravity host theme) inside Antigravity Plugins or in a browser at `http://127.0.0.1:24180/studio`, plus `arg-luna mcp` read-only telemetry tools.
+- **Official Sidecar Plugin (`Luna Studio`) + MCP bridge**: embedded 5-tab bilingual UI (`EN | VI`, Light/Dark/Auto Antigravity host theme) inside Antigravity Plugins or in a browser at `http://127.0.0.1:27128/studio`, plus `arg-luna mcp` read-only telemetry tools.
 
 ## Why Arg-Luna?
 
@@ -126,8 +126,8 @@ You can also assign custom slot targets (`Orchestrator slot`, `Executor slot`, `
 - **How do I add a provider or custom proxy?** Open **Luna Studio → Connect**, pick one of **19 built-in presets** or use **Custom Provider / Proxy** (`Provider ID`, `API Format`, `Base URL`, paste your `API Key` directly so it is stored encrypted, leave `API Key Env` empty unless using an OS env var, and keep **Auto-fetch `/models`** enabled).
 - **Can I use Ollama, LM Studio, vLLM, or llama.cpp?** Yes: click **Detect local** in **Luna Studio → Connect**, or run `arg-luna detect-local --add --sync --json`.
 - **My custom models do not show up in Antigravity.** Run `arg-luna doctor` and `arg-luna verify`, make sure the gateway (`arg-luna serve`) is running, re-apply **Integration** (`sync-antigravity --target=all --apply`), then **quit Antigravity completely and reopen it** (or launch via `%APPDATA%\arg-luna\launch-antigravity.cmd` on Windows / `arg-luna agy` for CLI).
-- **I upgraded or modified `arg-luna` — why did requests fail with old behavior?** Check if an older `arg-luna serve` process is still listening on `127.0.0.1:24180`; stop it and restart the newly built binary, then quit and reopen Antigravity.
-- **Antigravity shows `127.0.0.1:24180 ... actively refused it` after a restart:** Run `install.ps1` / `get.ps1` / `arg-luna serve` from a standalone PowerShell window (rather than an embedded Antigravity terminal) so the gateway survives Antigravity restarts. If the gateway is stopped while Windows env vars remain active, start `arg-luna serve` again or run `arg-luna uninstall --apply` to clear `HKCU\Environment` immediately.
+- **I upgraded or modified `arg-luna` — why did requests fail with old behavior?** Check if an older `arg-luna serve` process is still listening on `127.0.0.1:27128`; stop it and restart the newly built binary, then quit and reopen Antigravity.
+- **Antigravity shows `127.0.0.1:27128 ... actively refused it` after a restart:** Run `install.ps1` / `get.ps1` / `arg-luna serve` from a standalone PowerShell window (rather than an embedded Antigravity terminal) so the gateway survives Antigravity restarts. If the gateway is stopped while Windows env vars remain active, start `arg-luna serve` again or run `arg-luna uninstall --apply` to clear `HKCU\Environment` immediately.
 
 ## Quickstart
 
@@ -135,7 +135,7 @@ You can also assign custom slot targets (`Orchestrator slot`, `Executor slot`, `
 
 - **Google Antigravity** (Desktop App, IDE, or `agy` CLI), opened and signed in at least once.
 - **Go 1.22+** if building from source (`install.ps1` / `install.sh` / `go build`), or PowerShell / `curl` for published releases.
-- Port **`24180`** free on `127.0.0.1`.
+- Port **`27128`** free on `127.0.0.1`.
 
 ### 1. Install
 
@@ -186,9 +186,9 @@ make build            # or: go build -trimpath -ldflags '-s -w' -o ./arg-luna ./
 **Lifecycle & diagnostic commands:**
 
 ```text
-arg-luna serve                 # Run foreground gateway on 127.0.0.1:24180 (Ctrl+C cleans Windows HKCU env)
+arg-luna serve                 # Run foreground gateway on 127.0.0.1:27128 (Ctrl+C cleans Windows HKCU env)
 arg-luna status                # JSON summary of config path, server settings, and provider count
-arg-luna doctor                # Inspect port 24180, Cloud Code catalog status, WinEnv, plugin & probe enabled models
+arg-luna doctor                # Inspect port 27128, Cloud Code catalog status, WinEnv, plugin & probe enabled models
 arg-luna verify                # Verify picker chain across App, IDE, Hub, CLI, and `agy models`
 arg-luna update [--force]      # Check GitHub Releases (with --repo=owner/repo override if needed)
 arg-luna uninstall --apply     # Cleanly removes service, HKCU env, plugin & synced entries (keeps config unless --purge)
@@ -198,7 +198,7 @@ arg-luna uninstall --apply     # Cleanly removes service, HKCU env, plugin & syn
 
 ### 2. Connect models
 
-Open **Luna Studio** directly inside Antigravity's **Plugins** panel or in your browser at **`http://127.0.0.1:24180/studio`**:
+Open **Luna Studio** directly inside Antigravity's **Plugins** panel or in your browser at **`http://127.0.0.1:27128/studio`**:
 
 - **Built-in Presets (19):** Open **Connect**, choose a preset (`OpenAI`, `Anthropic`, `OpenRouter`, `DeepSeek`, `Gemini`, `Groq`, `Mistral`, `xAI`, `MiniMax`, `Qwen`, `Kimi`, `Kiro`, `Together`, `Fireworks`, `Cerebras`, `SambaNova`, `SiliconFlow`, `Hugging Face`, `Workers AI`, `Ollama`, `LM Studio`, `vLLM`, `llama.cpp`, etc.), enter your API key (stored encrypted) or env var name, and click **Add provider**.
 - **Custom Provider / Proxy:** Fill in `Provider ID`, `API Format`, `Base URL`, optional encrypted `API Key` (or `API Key Env` var name), and keep **Auto-fetch `/models`** toggled on to pull available models automatically.
@@ -217,7 +217,7 @@ Open **Luna Studio** directly inside Antigravity's **Plugins** panel or in your 
 
 - **Official client only:** `Antigravity.app`, `app.asar`, and `language_server` are never modified or patched.
 - **No Google credential harvesting:** Google OAuth tokens are never read, stored, decrypted, or exported; native model requests remain authentic.
-- **Loopback-only by default:** Gateway listens strictly on `127.0.0.1:24180`. On Windows, `arg-luna serve` sets `CLOUD_CODE_URL`, `GOOGLE_GEMINI_BASE_URL`, `GEMINI_API_BASE_URL`, `AICODE_ENDPOINT_URL`, and default `GEMINI_API_KEY` (only when unset) in `HKCU\Environment` tracked via `ARG_LUNA_USER_ENV`, and removes only keys it owns cleanly upon exit (`ARG_LUNA_NO_USER_ENV=1` disables this completely).
+- **Loopback-only by default:** Gateway listens strictly on `127.0.0.1:27128`. On Windows, `arg-luna serve` sets `CLOUD_CODE_URL`, `GOOGLE_GEMINI_BASE_URL`, `GEMINI_API_BASE_URL`, `AICODE_ENDPOINT_URL`, and default `GEMINI_API_KEY` (only when unset) in `HKCU\Environment` tracked via `ARG_LUNA_USER_ENV`, and removes only keys it owns cleanly upon exit (`ARG_LUNA_NO_USER_ENV=1` disables this completely).
 - **Clean backups & uninstall:** Existing Antigravity settings are backed up once to `*.arg-luna.bak` before any edit, symlinks are rejected, writes are atomic, and `arg-luna uninstall --apply` reverses all synced entries, plugin files, and startup descriptors cleanly.
 - **Optional Admin Auth:** Studio works seamlessly on `127.0.0.1` without requiring a Bearer token; set `ARG_LUNA_ADMIN_TOKEN` (or `ARG_LUNA_REQUIRE_ADMIN_TOKEN=1`) to enforce Bearer authentication alongside built-in CSRF origin checks.
 
@@ -242,7 +242,7 @@ Top header supports **`EN | VI`** live language switching, **`Theme`** (`Auto` /
 - `POST /v1/responses` — OpenAI Responses API
 - `POST /v1/messages` — Anthropic Messages API
 - `GET /v1/models` & `GET /models` — Configured model catalog
-- `POST /v1internal:*`, `POST /v1alpha:*`, `/aicode/*` — Mixed Mode Cloud Code / AICode pass-through & model/experiment injection (also served over loopback TLS on port `24180`)
+- `POST /v1internal:*`, `POST /v1alpha:*`, `/aicode/*` — Mixed Mode Cloud Code / AICode pass-through & model/experiment injection (also served over loopback TLS on port `27128`)
 - `GET /healthz`, `GET /readyz`, `GET /studio`
 
 ### CLI Reference

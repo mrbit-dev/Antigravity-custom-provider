@@ -61,8 +61,8 @@ func TestBuildModelsIncludesAntigravitySlots(t *testing.T) {
 	if len(models) != 5 {
 		t.Fatalf("expected 5 models (1 visible model + 4 slots), got %d: %#v", len(models), models)
 	}
-	if models[0]["modelName"] != "gemini-api://http://127.0.0.1:24180/models/demo" {
-		t.Fatalf("modelName = %v, want gemini-api://http://127.0.0.1:24180/models/demo", models[0]["modelName"])
+	if models[0]["modelName"] != "gemini-api://http://127.0.0.1:27128/models/demo" {
+		t.Fatalf("modelName = %v, want gemini-api://http://127.0.0.1:27128/models/demo", models[0]["modelName"])
 	}
 }
 
@@ -72,7 +72,7 @@ func TestSyncMigratesLegacyPrefixAndAdaptsToAgyVersion(t *testing.T) {
 
 	dir := t.TempDir()
 	p := filepath.Join(dir, "settings.json")
-	legacy := `{"customModelsConfig":{"customModels":[{"label":"Old","modelName":"gemini-api://127.0.0.1:24180/models/old"},{"label":"Keep","modelName":"other://model"}]}}`
+	legacy := `{"customModelsConfig":{"customModels":[{"label":"Old","modelName":"gemini-api://127.0.0.1:27128/models/old"},{"label":"Keep","modelName":"other://model"}]}}`
 	if err := os.WriteFile(p, []byte(legacy), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -86,10 +86,10 @@ func TestSyncMigratesLegacyPrefixAndAdaptsToAgyVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	rawArr, _ := os.ReadFile(p)
-	if strings.Contains(string(rawArr), "gemini-api://127.0.0.1:24180/models/old") {
+	if strings.Contains(string(rawArr), "gemini-api://127.0.0.1:27128/models/old") {
 		t.Fatalf("legacy model not removed: %s", rawArr)
 	}
-	if !strings.Contains(string(rawArr), "gemini-api://http://127.0.0.1:24180/models/sona-hermes-model") || !strings.Contains(string(rawArr), "other://model") {
+	if !strings.Contains(string(rawArr), "gemini-api://http://127.0.0.1:27128/models/sona-hermes-model") || !strings.Contains(string(rawArr), "other://model") {
 		t.Fatalf("unexpected array sync result: %s", rawArr)
 	}
 

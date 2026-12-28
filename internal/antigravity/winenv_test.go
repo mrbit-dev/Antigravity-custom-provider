@@ -58,7 +58,7 @@ func TestWindowsUserEnvLifecyclePreservesUserAndMachineKeys(t *testing.T) {
 	if reg.user["GEMINI_API_KEY"] != "real-user-gemini-key" {
 		t.Fatalf("overwrote real user GEMINI_API_KEY: %q", reg.user["GEMINI_API_KEY"])
 	}
-	if reg.user["CLOUD_CODE_URL"] != "http://127.0.0.1:24180" || reg.user["AICODE_ENDPOINT_URL"] != "http://127.0.0.1:24180" {
+	if reg.user["CLOUD_CODE_URL"] != "http://127.0.0.1:27128" || reg.user["AICODE_ENDPOINT_URL"] != "http://127.0.0.1:27128" {
 		t.Fatalf("unexpected URLs: %+v", reg.user)
 	}
 	if strings.Contains(reg.user[winEnvOwnershipVar], "GEMINI_API_KEY") {

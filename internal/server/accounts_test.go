@@ -43,7 +43,7 @@ func TestAccountsStatusAuthModesAndRedaction(t *testing.T) {
 	// Loopback without token succeeds (UX mode) and stays redacted.
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/accounts", nil)
 	request.RemoteAddr = "127.0.0.1:12345"
-	request.Header.Set("Origin", "http://127.0.0.1:24180")
+	request.Header.Set("Origin", "http://127.0.0.1:27128")
 	response := httptest.NewRecorder()
 	s.http.Handler.ServeHTTP(response, request)
 	if response.Code != http.StatusOK || strings.Contains(response.Body.String(), "access-secret") || strings.Contains(response.Body.String(), "refresh-secret") {

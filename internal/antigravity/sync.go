@@ -18,8 +18,8 @@ import (
 )
 
 const (
-	defaultOwnedPrefix       = "gemini-api://http://127.0.0.1:24180/models/"
-	defaultLegacyOwnedPrefix = "gemini-api://127.0.0.1:24180/models/"
+	defaultOwnedPrefix       = "gemini-api://http://127.0.0.1:27128/models/"
+	defaultLegacyOwnedPrefix = "gemini-api://127.0.0.1:27128/models/"
 )
 
 type SyncOptions struct {
@@ -53,7 +53,7 @@ func ownedPrefix(cfg config.Config) string {
 	}
 	port := cfg.Server.Port
 	if port == 0 {
-		port = 24180
+		port = 27128
 	}
 	return fmt.Sprintf("gemini-api://http://%s:%d/models/", host, port)
 }
@@ -68,7 +68,7 @@ func legacyOwnedPrefix(cfg config.Config) string {
 	}
 	port := cfg.Server.Port
 	if port == 0 {
-		port = 24180
+		port = 27128
 	}
 	return fmt.Sprintf("gemini-api://%s:%d/models/", host, port)
 }

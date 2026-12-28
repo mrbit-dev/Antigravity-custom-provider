@@ -684,7 +684,7 @@ func runAgy(args []string, store *config.Store) error {
 	}
 	port := c.Server.Port
 	if port == 0 {
-		port = 24180
+		port = 27128
 	}
 	endpoint := "http://" + net.JoinHostPort(host, strconv.Itoa(port))
 	cmd := exec.Command(agyBin, args...)

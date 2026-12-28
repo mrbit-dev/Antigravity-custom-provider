@@ -66,7 +66,7 @@ func gatewayOrigin(cfg config.Config) string {
 	}
 	port := cfg.Server.Port
 	if port == 0 {
-		port = 24180
+		port = 27128
 	}
 	return fmt.Sprintf("http://%s:%d", host, port)
 }
@@ -135,7 +135,7 @@ func isLoopbackGateway(urlStr, origin string) bool {
 	if u == o || u == o+"/v1" {
 		return true
 	}
-	return strings.HasPrefix(u, "http://127.0.0.1:24180") || strings.HasPrefix(u, "http://localhost:24180")
+	return strings.HasPrefix(u, "http://127.0.0.1:27128") || strings.HasPrefix(u, "http://localhost:27128")
 }
 
 func writeAtomic(path string, data []byte) error {

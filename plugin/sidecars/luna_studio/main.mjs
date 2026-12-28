@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { SidecarApp, Response } from 'sidecar_sdk';
 
-const GATEWAY = (process.env.ARG_LUNA_URL || 'http://127.0.0.1:24180').replace(/\/+$/, '');
+const GATEWAY = (process.env.ARG_LUNA_URL || 'http://127.0.0.1:27128').replace(/\/+$/, '');
 
 async function proxyGateway(path, opts = {}, timeoutMs = 20000) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };

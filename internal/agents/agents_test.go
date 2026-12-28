@@ -65,7 +65,7 @@ func TestClaudeCodeApplyAndRemovePreservesUserSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	envMap := doc["env"].(map[string]any)
-	if envMap["ANTHROPIC_BASE_URL"] != "http://127.0.0.1:24180" || envMap["ANTHROPIC_MODEL"] != "openrouter/free" || envMap["CLAUDE_CODE_LOG_LEVEL"] != "info" {
+	if envMap["ANTHROPIC_BASE_URL"] != "http://127.0.0.1:27128" || envMap["ANTHROPIC_MODEL"] != "openrouter/free" || envMap["CLAUDE_CODE_LOG_LEVEL"] != "info" {
 		t.Fatalf("unexpected env after apply: %+v", envMap)
 	}
 	if doc["theme"] != "dark" {

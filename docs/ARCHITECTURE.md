@@ -24,7 +24,7 @@ The implementation is clean-room/original and local-first. It does not scrape un
 
 ## Security boundaries
 
-The default listener is loopback-only (`127.0.0.1:24180`). Provider and Cloud Code URLs are validated before use; redirects are disabled on provider HTTP clients; remote plain HTTP is rejected. Admin routes are disabled unless `ARG_LUNA_ADMIN_TOKEN` is set and a constant-time bearer check succeeds. Secrets are read from environment variables or explicit auth interfaces and are not serialized into config or telemetry.
+The default listener is loopback-only (`127.0.0.1:27128`). Provider and Cloud Code URLs are validated before use; redirects are disabled on provider HTTP clients; remote plain HTTP is rejected. Admin routes are disabled unless `ARG_LUNA_ADMIN_TOKEN` is set and a constant-time bearer check succeeds. Secrets are read from environment variables or explicit auth interfaces and are not serialized into config or telemetry.
 
 ## Partial compatibility
 

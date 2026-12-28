@@ -40,11 +40,11 @@
       </div>
     </div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Luna Studio sections">
-      <button type="button" role="tab" id="tabbtn-models" class="tab active" data-tab="models" aria-controls="panel-models" aria-selected="true"><span data-i18n="nav.models">Models</span> <span class="tab-count" id="cnt-models"></span></button>
-      <button type="button" role="tab" id="tabbtn-usage" class="tab" data-tab="usage" aria-controls="panel-usage" aria-selected="false" tabindex="-1" data-i18n="nav.usage">Usage</button>
-      <button type="button" role="tab" id="tabbtn-connect" class="tab" data-tab="connect" aria-controls="panel-connect" aria-selected="false" tabindex="-1"><span data-i18n="nav.connect">Connect</span> <span class="tab-count" id="cnt-prov"></span></button>
-      <button type="button" role="tab" id="tabbtn-more" class="tab" data-tab="more" aria-controls="panel-more" aria-selected="false" tabindex="-1" data-i18n="nav.more">More</button>
-      <button type="button" role="tab" id="tabbtn-advanced" class="tab" data-tab="advanced" aria-controls="panel-advanced" aria-selected="false" tabindex="-1" data-i18n="nav.advanced">Advanced</button>
+      <button type="button" role="tab" id="tabbtn-models" class="tab active" data-tab="models" aria-controls="panel-models" aria-selected="true"><span data-i18n="nav.models">Catalog</span> <span class="tab-count" id="cnt-models"></span></button>
+      <button type="button" role="tab" id="tabbtn-usage" class="tab" data-tab="usage" aria-controls="panel-usage" aria-selected="false" tabindex="-1" data-i18n="nav.usage">Telemetry</button>
+      <button type="button" role="tab" id="tabbtn-connect" class="tab" data-tab="connect" aria-controls="panel-connect" aria-selected="false" tabindex="-1"><span data-i18n="nav.connect">Providers</span> <span class="tab-count" id="cnt-prov"></span></button>
+      <button type="button" role="tab" id="tabbtn-more" class="tab" data-tab="more" aria-controls="panel-more" aria-selected="false" tabindex="-1" data-i18n="nav.more">Orchestrate</button>
+      <button type="button" role="tab" id="tabbtn-advanced" class="tab" data-tab="advanced" aria-controls="panel-advanced" aria-selected="false" tabindex="-1" data-i18n="nav.advanced">System</button>
     </nav>
   </header>
 
@@ -66,7 +66,7 @@
           <div class="notice-text" data-i18n="status.welcome_text">Connect a preset, custom proxy, or scan local runtimes to bring custom models into Antigravity alongside Google models.</div>
         </div>
         <div class="notice-actions">
-          <button type="button" class="btn btn-primary btn-sm" id="btn-welcome-connect" data-i18n="nav.connect">Connect</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-welcome-connect" data-i18n="nav.connect">Providers</button>
         </div>
       </div>
 
@@ -97,7 +97,7 @@
           <button type="button" class="seg-btn" data-filter="free" aria-pressed="false" data-i18n="catalog.filter_free">Free</button>
         </div>
         <span class="catalog-count" id="catalog-count"></span>
-        <button type="button" class="btn btn-sm" id="btn-connect-models" data-i18n="catalog.connect_btn">+ Connect</button>
+        <button type="button" class="btn btn-sm" id="btn-connect-models" data-i18n="catalog.connect_btn">+ Add Provider</button>
       </div>
 
       <div class="card card-flush" id="models-catalog"></div>
@@ -126,7 +126,7 @@
     <!-- TAB 2: USAGE -->
     <section class="panel" id="panel-usage" role="tabpanel" aria-labelledby="tabbtn-usage">
       <div class="meta-line">
-        <span><span data-i18n="usage.gateway">Gateway</span> <code id="meta-endpoint">127.0.0.1:24180</code> · <span data-i18n="usage.up">up</span> <strong id="meta-uptime">0s</strong></span>
+        <span><span data-i18n="usage.gateway">Gateway</span> <code id="meta-endpoint">127.0.0.1:27128</code> · <span data-i18n="usage.up">up</span> <strong id="meta-uptime">0s</strong></span>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <button type="button" class="ghost-btn sm" id="btn-reset-breakers" data-i18n="usage.reset_breakers">Reset breakers</button>
           <button type="button" class="ghost-btn sm" id="btn-reset-metrics" data-i18n="usage.clear_metrics">Clear metrics</button>
@@ -429,10 +429,10 @@
 
     <!-- TAB 4: MORE -->
     <section class="panel" id="panel-more" role="tabpanel" aria-labelledby="tabbtn-more">
-      <nav class="subnav" id="more-tabs" role="tablist" aria-label="More views">
-        <button type="button" role="tab" id="subbtn-activity" class="subtab active" data-sub="activity" aria-selected="true"><span data-i18n="nav.activity">Activity</span> <span class="tab-count" id="cnt-reqs"></span></button>
-        <button type="button" role="tab" id="subbtn-routing" class="subtab" data-sub="routing" aria-selected="false" tabindex="-1" data-i18n="nav.routing">Routing</button>
-        <button type="button" role="tab" id="subbtn-integration" class="subtab" data-sub="integration" aria-selected="false" tabindex="-1" data-i18n="nav.integration">Integration</button>
+      <nav class="subnav" id="more-tabs" role="tablist" aria-label="Orchestrate views">
+        <button type="button" role="tab" id="subbtn-activity" class="subtab active" data-sub="activity" aria-selected="true"><span data-i18n="nav.activity">Live Trace</span> <span class="tab-count" id="cnt-reqs"></span></button>
+        <button type="button" role="tab" id="subbtn-routing" class="subtab" data-sub="routing" aria-selected="false" tabindex="-1" data-i18n="nav.routing">Route &amp; Slots</button>
+        <button type="button" role="tab" id="subbtn-integration" class="subtab" data-sub="integration" aria-selected="false" tabindex="-1" data-i18n="nav.integration">Agent Bridge</button>
       </nav>
 
       <!-- SUBVIEW 1: ACTIVITY -->

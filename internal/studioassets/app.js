@@ -6,14 +6,14 @@
   const I18N = {
     en: {
       'nav.title': 'Luna Studio',
-      'nav.models': 'Models',
-      'nav.usage': 'Usage',
-      'nav.connect': 'Connect',
-      'nav.more': 'More',
-      'nav.advanced': 'Advanced',
-      'nav.activity': 'Activity',
-      'nav.routing': 'Routing',
-      'nav.integration': 'Integration',
+      'nav.models': 'Catalog',
+      'nav.usage': 'Telemetry',
+      'nav.connect': 'Providers',
+      'nav.more': 'Orchestrate',
+      'nav.advanced': 'System',
+      'nav.activity': 'Live Trace',
+      'nav.routing': 'Route & Slots',
+      'nav.integration': 'Agent Bridge',
       'common.save_apply': 'Save & Apply',
       'common.retry': 'Retry',
       'common.copy': 'Copy',
@@ -27,7 +27,7 @@
       'status.welcome_text': 'Connect a preset, custom proxy, or scan local runtimes to bring custom models into Antigravity alongside Google models.',
       'status.restart_title': 'Antigravity settings updated',
       'status.restart_desc': 'Settings changed on disk. Restart Antigravity (Desktop App or IDE) once to reload the model picker.',
-      'catalog.connect_btn': '+ Connect',
+      'catalog.connect_btn': '+ Add Provider',
       'catalog.filter_all': 'All',
       'catalog.filter_enabled': 'Enabled',
       'catalog.filter_disabled': 'Disabled',
@@ -68,7 +68,7 @@
       'usage.breakers': 'Circuit breakers',
       'usage.by_provider': 'Provider performance',
       'usage.recent_req': 'Recent requests',
-      'usage.view_all': 'View all activity →',
+      'usage.view_all': 'Open Live Trace →',
       'pager.prev': '← Prev',
       'pager.next': 'Next →',
       'pager.showing': 'Showing',
@@ -155,14 +155,14 @@
     },
     vi: {
       'nav.title': 'Luna Studio',
-      'nav.models': 'Mô hình',
-      'nav.usage': 'Thống kê',
-      'nav.connect': 'Kết nối',
-      'nav.more': 'Thêm',
-      'nav.advanced': 'Nâng cao',
-      'nav.activity': 'Hoạt động',
-      'nav.routing': 'Định tuyến',
-      'nav.integration': 'Tích hợp',
+      'nav.models': 'Danh mục',
+      'nav.usage': 'Giám sát',
+      'nav.connect': 'Nguồn AI',
+      'nav.more': 'Điều phối',
+      'nav.advanced': 'Hệ thống',
+      'nav.activity': 'Luồng thực thi',
+      'nav.routing': 'Tuyến & Vai trò',
+      'nav.integration': 'Cầu nối Agent',
       'common.save_apply': 'Lưu & Áp dụng',
       'common.retry': 'Thử lại',
       'common.copy': 'Sao chép',
@@ -176,7 +176,7 @@
       'status.welcome_text': 'Thêm nhà cung cấp, custom proxy hoặc quét runtime cục bộ để dùng song song với model Google trong Antigravity.',
       'status.restart_title': 'Đã cập nhật cấu hình Antigravity',
       'status.restart_desc': 'File settings đã thay đổi trên đĩa. Hãy khởi động lại Antigravity (Desktop App hoặc IDE) một lần để tải danh sách model.',
-      'catalog.connect_btn': '+ Kết nối',
+      'catalog.connect_btn': '+ Thêm nguồn AI',
       'catalog.filter_all': 'Tất cả',
       'catalog.filter_enabled': 'Đang bật',
       'catalog.filter_disabled': 'Đang tắt',
@@ -217,7 +217,7 @@
       'usage.breakers': 'Circuit breaker',
       'usage.by_provider': 'Hiệu năng theo nhà cung cấp',
       'usage.recent_req': 'Request gần đây',
-      'usage.view_all': 'Xem toàn bộ hoạt động →',
+      'usage.view_all': 'Mở Luồng thực thi →',
       'pager.prev': '← Trước',
       'pager.next': 'Sau →',
       'pager.showing': 'Hiển thị',
@@ -643,7 +643,7 @@
     provSel.textContent = '';
     const cfg = state.config;
     if (!cfg || !Array.isArray(cfg.providers) || cfg.providers.length === 0) {
-      box.appendChild(el('div', { style: 'padding:16px;', className: 'mut', text: 'No providers configured yet. Open Connect to scan local runtimes or add a preset.' }));
+      box.appendChild(el('div', { style: 'padding:16px;', className: 'mut', text: 'No providers configured yet. Open Providers to scan local runtimes or add a preset.' }));
       document.getElementById('catalog-count').textContent = '';
       return;
     }
@@ -1036,7 +1036,7 @@
   function renderUsageTab() {
     const ov = state.overview || {};
     const st = state.stats || {};
-    document.getElementById('meta-endpoint').textContent = ov.listen || '127.0.0.1:24180';
+    document.getElementById('meta-endpoint').textContent = ov.listen || '127.0.0.1:27128';
     document.getElementById('meta-uptime').textContent = formatDuration(ov.uptimeSec !== undefined ? ov.uptimeSec : st.uptimeSec);
 
     const totalReq = st.total || 0;

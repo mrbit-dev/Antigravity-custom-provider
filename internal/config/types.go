@@ -110,7 +110,7 @@ func (c Config) normalizeDefaults() Config {
 		c.Server.Host = "127.0.0.1"
 	}
 	if c.Server.Port == 0 {
-		c.Server.Port = 24180
+		c.Server.Port = 27128
 	}
 	if c.Server.MaxBodyBytes == 0 {
 		c.Server.MaxBodyBytes = 32 << 20
@@ -150,7 +150,7 @@ func (c Config) UpstreamTimeout() time.Duration { return c.Server.UpstreamTimeou
 func Default() Config {
 	return Config{
 		SchemaVersion: 1,
-		Server:        ServerConfig{Host: "127.0.0.1", Port: 24180, MaxBodyBytes: 32 << 20, UpstreamTimeoutSec: 120},
+		Server:        ServerConfig{Host: "127.0.0.1", Port: 27128, MaxBodyBytes: 32 << 20, UpstreamTimeoutSec: 120},
 		Routing:       RoutingConfig{FallbackEnabled: true},
 		Guardrails:    GuardrailConfig{MaxRequestsPerMinute: 120, MaxConcurrent: 16, BreakerFailureLimit: 3, BreakerCooldownSec: 20, MaxRetries: 1},
 		Accounts:      AccountPoolConfig{Strategy: "fill-first", CooldownSec: 60},

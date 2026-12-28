@@ -51,7 +51,7 @@ func DefaultUserServicePath() (string, error) {
 
 func gatewayPortListening(addr string) bool {
 	if addr == "" {
-		addr = "127.0.0.1:24180"
+		addr = "127.0.0.1:27128"
 	}
 	conn, err := net.DialTimeout("tcp", addr, 300*time.Millisecond)
 	if err != nil {

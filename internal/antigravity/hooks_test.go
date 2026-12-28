@@ -6,7 +6,7 @@ import (
 )
 
 func TestBuildDesktopHookIsSecretFree(t *testing.T) {
-	hook, err := BuildDesktopHook("127.0.0.1", 24180)
+	hook, err := BuildDesktopHook("127.0.0.1", 27128)
 	if err != nil {
 		t.Fatal(err)
 	}

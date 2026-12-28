@@ -88,7 +88,7 @@ func modelEndpoint(cfg config.Config) string {
 	}
 	port := cfg.Server.Port
 	if port == 0 {
-		port = 24180
+		port = 27128
 	}
 	return fmt.Sprintf("http://%s:%d", host, port)
 }
@@ -119,7 +119,7 @@ func applyDesktopSettingsUpdate(cfg config.Config) func(map[string]any) {
 func removeDesktopSettingsUpdate(cfg config.Config) func(map[string]any) {
 	return func(m map[string]any) {
 		endpoint := modelEndpoint(cfg)
-		const defaultEndpoint = "http://127.0.0.1:24180"
+		const defaultEndpoint = "http://127.0.0.1:27128"
 		owned := false
 
 		if v, ok := m["jetski.cloudCodeUrl"].(string); ok && (v == endpoint || v == defaultEndpoint || isLoopbackURL(v)) {

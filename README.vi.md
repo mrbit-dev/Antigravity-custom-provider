@@ -67,32 +67,32 @@
 Lệnh cài sẽ đưa `arg-luna` vào thư mục binary (`%LOCALAPPDATA%\arg-luna\bin` trên Windows, `~/.local/bin` trên Linux/macOS), đăng ký service chạy nền khi khởi động máy, cài plugin chính thức **Luna Studio** (`~/.gemini/config/plugins/arg-luna`) và đồng bộ sẵn vào Antigravity App, IDE, Hub và CLI.
 
 > [!NOTE]
-> Nếu cần kiểm tra nhanh sau khi cài: chạy `arg-luna doctor` để test kết nối từng model, chạy `arg-luna verify` để rà chuỗi đồng bộ lên Antigravity, hoặc mở **Luna Studio** tại `http://127.0.0.1:24180/studio`.
+> Nếu cần kiểm tra nhanh sau khi cài: chạy `arg-luna doctor` để test kết nối từng model, chạy `arg-luna verify` để rà chuỗi đồng bộ lên Antigravity, hoặc mở **Luna Studio** tại `http://127.0.0.1:27128/studio`.
 
 ## Giao diện Luna Studio
 
-> Giao diện web nhúng song ngữ (`EN | VI`, chuyển Sáng/Tối tức thì, nút tắt Studio ngay trên UI) chạy tại `http://127.0.0.1:24180/studio` hoặc mở trực tiếp làm sidecar plugin bên trong Antigravity.
+> Giao diện web nhúng song ngữ (`EN | VI`, chuyển Sáng/Tối tức thì, nút tắt Studio ngay trên UI) chạy tại `http://127.0.0.1:27128/studio` hoặc mở trực tiếp làm sidecar plugin bên trong Antigravity.
 
-| **Mô hình (`Models`) — Lọc, Bật/Tắt hàng loạt & Phân trang** | **Kết nối (`Connect`) — 19 Preset, Quét Local, Proxy & OAuth** |
+| **Danh mục (`Catalog`) — Lọc, Bật/Tắt hàng loạt & Phân trang** | **Nguồn AI (`Providers`) — 19 Preset, Quét Local, Proxy & OAuth** |
 | :---: | :---: |
-| ![Luna Studio Models](docs/screenshots/studio-models.png) | ![Luna Studio Connect](docs/screenshots/studio-connect.png) |
+| ![Luna Studio Catalog](docs/screenshots/studio-models.png) | ![Luna Studio Providers](docs/screenshots/studio-connect.png) |
 | Lọc nhanh `Tất cả / Đang bật / Đang tắt / Miễn phí`, tắt hết / bật đúng model cần dùng cho catalog hàng trăm model như OpenRouter, phân trang 10 model/trang, hỗ trợ `Probe` & `Tool Test`. | Chia rõ 5 khu vực: Preset Cloud/Local, tự động quét Ollama/LM Studio/vLLM, Custom Proxy, đăng nhập ChatGPT Web OAuth PKCE & Multi-Account Pool. |
 
-| **Thống kê (`Usage`) — KPI, Biểu đồ Request/Token & Breaker** | **Tích hợp (`Integration`) — Antigravity, Claude Code, Codex, OpenCode** |
+| **Giám sát (`Telemetry`) — KPI, Biểu đồ Request/Token & Breaker** | **Điều phối › Cầu nối Agent (`Agent Bridge`) — Antigravity, Claude Code, Codex, OpenCode** |
 | :---: | :---: |
-| ![Luna Studio Usage](docs/screenshots/studio-usage.png) | ![Luna Studio Integration](docs/screenshots/studio-integration.png) |
+| ![Luna Studio Telemetry](docs/screenshots/studio-usage.png) | ![Luna Studio Agent Bridge](docs/screenshots/studio-integration.png) |
 | 4 thẻ KPI, tỉ lệ cache hit, độ trễ P50/P95, biểu đồ 24h/14d chuyển đổi Request & Token, thanh cơ cấu token, Top model và xuất JSON/CSV. | Đồng bộ 4 điểm đối xứng cho Antigravity (bấm Gỡ là tháo sạch) kèm tích hợp độc lập có Preview/Apply/Remove cho **Claude Code**, **OpenAI Codex CLI** và **OpenCode**. |
 
 ## Tổng quan
 
 **Arg-Luna là LLM gateway cục bộ viết độc lập (clean-room) kèm sidecar plugin chính thức cho Google Antigravity**, sử dụng **100% thư viện chuẩn Go 1.22+** (0 dependency bên thứ ba).
 
-Gateway lắng nghe tại `127.0.0.1:24180` (tự ghép kênh HTTP và TLS/HTTP2 loopback trên cùng một cổng cho `CLOUD_CODE_URL` / `GOOGLE_GEMINI_BASE_URL` / `AICODE_ENDPOINT_URL`) để đưa API key, custom proxy và model chạy local vào Antigravity theo **Mixed Mode** song song cùng model native của Google:
+Gateway lắng nghe tại `127.0.0.1:27128` (tự ghép kênh HTTP và TLS/HTTP2 loopback trên cùng một cổng cho `CLOUD_CODE_URL` / `GOOGLE_GEMINI_BASE_URL` / `AICODE_ENDPOINT_URL`) để đưa API key, custom proxy và model chạy local vào Antigravity theo **Mixed Mode** song song cùng model native của Google:
 
 - **Không bao giờ patch file của Antigravity** (`Antigravity.app`, `app.asar`, `language_server` được giữ nguyên 100%, không làm hỏng chữ ký số hay auto-update của ứng dụng).
 - **Không đọc hay trích xuất token Google OAuth:** mọi request tới model Gemini/Claude native vẫn đi qua phiên đăng nhập Google bình thường của bạn, trong khi Arg-Luna bơm model custom vào danh sách `fetchAvailableModels` và `orchestrator-model-roles`.
 - **Xử lý chuẩn tool-calling & Gemini:** nhận trọn payload Gemini từ Antigravity (`parametersJsonSchema`, `system_instruction`, `toolConfig`, `safetySettings`), tự chuẩn hóa kiểu JSON Schema (`OBJECT`/`STRING` -> chữ thường), sắp đúng thứ tự turn `functionResponse` trước text user để không mất kết quả tool, và gom các fragment `tool_calls` SSE thành 1 `functionCall` hoàn chỉnh kèm `thoughtSignature` + `finishReason: "STOP"`.
-- **Plugin Sidecar chính thức (`Luna Studio`) + MCP:** giao diện 5 tab song ngữ (`EN | VI`), theme Sáng/Tối/Auto đồng bộ theo màu của Antigravity ngay trong mục Plugins hoặc tại `http://127.0.0.1:24180/studio`, kèm cầu nối `arg-luna mcp` read-only.
+- **Plugin Sidecar chính thức (`Luna Studio`) + MCP:** giao diện 5 tab song ngữ (`EN | VI`), theme Sáng/Tối/Auto đồng bộ theo màu của Antigravity ngay trong mục Plugins hoặc tại `http://127.0.0.1:27128/studio`, kèm cầu nối `arg-luna mcp` read-only.
 
 ## Vì sao chọn Arg-Luna?
 
@@ -126,8 +126,8 @@ Bạn cũng có thể gán riêng slot `Orchestrator`, `Executor` và `Swarm` t�
 - **Làm sao gắn proxy hoặc nhà cung cấp API tùy chỉnh?** Mở **Luna Studio → Connect**, chọn từ **19 preset có sẵn** hoặc dùng khung **Custom Provider / Proxy** (nhập `Provider ID`, `API Format`, `Base URL`, dán thẳng key vào ô `API Key` để lưu mã hóa — để trống ô `API Key Env` nếu không dùng biến môi trường OS — và giữ bật **Auto-fetch `/models`**).
 - **Có dùng được Ollama, LM Studio, vLLM, llama.cpp không?** Có: bấm **Detect local** trong **Luna Studio → Connect**, hoặc chạy `arg-luna detect-local --add --sync --json`.
 - **Model không hiện trong Antigravity hoặc báo lỗi kết nối?** Chạy `arg-luna doctor` và `arg-luna verify`, đảm bảo gateway (`arg-luna serve`) đang bật, thực hiện Sync (`sync-antigravity --target=all --apply`), rồi **thoát hẳn Antigravity và mở lại** (trên Windows có thể chạy qua `%APPDATA%\arg-luna\launch-antigravity.cmd`, với CLI chạy `arg-luna agy`).
-- **Vừa cập nhật code mới nhưng chạy vẫn ra lỗi cũ?** Kiểm tra xem tiến trình `arg-luna serve` cũ có còn đang giữ cổng `24180` không; tắt tiến trình cũ, build/chạy lại bản mới rồi mở lại Antigravity.
-- **Antigravity báo `127.0.0.1:24180 ... actively refused it` khi khởi động lại:** Luôn chạy `install.ps1` / `get.ps1` / `arg-luna serve` từ một cửa sổ PowerShell mở riêng bên ngoài Windows (không chạy bên trong terminal của Antigravity) để gateway không bị tắt theo app. Nếu gateway lỡ bị tắt đột ngột mà biến môi trường vẫn còn, chỉ cần bật lại `arg-luna serve` hoặc chạy `arg-luna uninstall --apply` để dọn sạch `HKCU\Environment` ngay lập tức.
+- **Vừa cập nhật code mới nhưng chạy vẫn ra lỗi cũ?** Kiểm tra xem tiến trình `arg-luna serve` cũ có còn đang giữ cổng `27128` không; tắt tiến trình cũ, build/chạy lại bản mới rồi mở lại Antigravity.
+- **Antigravity báo `127.0.0.1:27128 ... actively refused it` khi khởi động lại:** Luôn chạy `install.ps1` / `get.ps1` / `arg-luna serve` từ một cửa sổ PowerShell mở riêng bên ngoài Windows (không chạy bên trong terminal của Antigravity) để gateway không bị tắt theo app. Nếu gateway lỡ bị tắt đột ngột mà biến môi trường vẫn còn, chỉ cần bật lại `arg-luna serve` hoặc chạy `arg-luna uninstall --apply` để dọn sạch `HKCU\Environment` ngay lập tức.
 
 ## Bắt đầu nhanh
 
@@ -135,7 +135,7 @@ Bạn cũng có thể gán riêng slot `Orchestrator`, `Executor` và `Swarm` t�
 
 - Đã cài **Google Antigravity** (App, IDE hoặc CLI `agy`) và từng mở/đăng nhập một lần.
 - Có **Go 1.22+** nếu tự build từ mã nguồn (`install.ps1` / `install.sh` / `go build`), hoặc PowerShell / `curl` nếu cài từ bản Release.
-- Cổng **`24180`** trên `127.0.0.1` đang trống.
+- Cổng **`27128`** trên `127.0.0.1` đang trống.
 
 ### 1. Cài đặt
 
@@ -186,9 +186,9 @@ make build            # hoặc: go build -trimpath -ldflags '-s -w' -o ./arg-lun
 **Các lệnh quản lý & kiểm tra nhanh:**
 
 ```text
-arg-luna serve                 # Chạy gateway trực tiếp trên 127.0.0.1:24180 (Ctrl+C sẽ dọn biến HKCU env)
+arg-luna serve                 # Chạy gateway trực tiếp trên 127.0.0.1:27128 (Ctrl+C sẽ dọn biến HKCU env)
 arg-luna status                # Xem đường dẫn config, cấu hình server và số provider dạng JSON
-arg-luna doctor                # Kiểm tra cổng 24180, Cloud Code catalog, WinEnv, plugin & probe các model
+arg-luna doctor                # Kiểm tra cổng 27128, Cloud Code catalog, WinEnv, plugin & probe các model
 arg-luna verify                # Kiểm tra chuỗi picker cho App, IDE, Hub, CLI và lệnh `agy models`
 arg-luna update [--force]      # Kiểm tra bản phát hành mới trên GitHub Releases (có thể thêm --repo=owner/repo)
 arg-luna uninstall --apply     # Gỡ bỏ sạch service, HKCU env, plugin và cấu hình sync (thêm --purge để xóa luôn config.json)
@@ -198,7 +198,7 @@ arg-luna uninstall --apply     # Gỡ bỏ sạch service, HKCU env, plugin và 
 
 ### 2. Kết nối model
 
-Mở **Luna Studio** từ mục **Plugins** trong Antigravity hoặc trên trình duyệt tại **`http://127.0.0.1:24180/studio`**:
+Mở **Luna Studio** từ mục **Plugins** trong Antigravity hoặc trên trình duyệt tại **`http://127.0.0.1:27128/studio`**:
 
 - **19 Preset có sẵn:** Vào **Connect**, chọn preset (`OpenAI`, `Anthropic`, `OpenRouter`, `DeepSeek`, `Gemini`, `Groq`, `Mistral`, `xAI`, `MiniMax`, `Qwen`, `Kimi`, `Kiro`, `Together`, `Fireworks`, `Cerebras`, `SambaNova`, `SiliconFlow`, `Hugging Face`, `Workers AI`, `Ollama`, `LM Studio`, `vLLM`, `llama.cpp`, ...), nhập API key (lưu mã hóa) hoặc tên biến môi trường và bấm **Add provider**.
 - **Custom Provider / Proxy:** Điền `Provider ID`, `API Format`, `Base URL`, dán key vào `API Key` (hoặc nhập tên biến vào `API Key Env`) rồi lưu để tự động lấy danh sách model qua `/models`.
@@ -217,7 +217,7 @@ Mở **Luna Studio** từ mục **Plugins** trong Antigravity hoặc trên trìn
 
 - **Chỉ dùng client chính thức:** không sửa hay patch `Antigravity.app`, `app.asar` hay `language_server`.
 - **Không chạm tới token Google:** không đọc, lưu hay trích xuất Google OAuth token; traffic tới model Google gốc giữ nguyên đường đi chính chủ.
-- **Chỉ lắng nghe trên loopback:** Gateway bind cố định tại `127.0.0.1:24180`. Trên Windows, khi `arg-luna serve` chạy, tiến trình mới ghi `CLOUD_CODE_URL`, `GOOGLE_GEMINI_BASE_URL`, `GEMINI_API_BASE_URL`, `AICODE_ENDPOINT_URL` và `GEMINI_API_KEY` (chỉ ghi nếu chưa có sẵn) vào `HKCU\Environment` kèm biến đánh dấu `ARG_LUNA_USER_ENV`, và sẽ tự động gỡ sạch khi tắt gateway (`ARG_LUNA_NO_USER_ENV=1` để tắt hoàn toàn cơ chế này).
+- **Chỉ lắng nghe trên loopback:** Gateway bind cố định tại `127.0.0.1:27128`. Trên Windows, khi `arg-luna serve` chạy, tiến trình mới ghi `CLOUD_CODE_URL`, `GOOGLE_GEMINI_BASE_URL`, `GEMINI_API_BASE_URL`, `AICODE_ENDPOINT_URL` và `GEMINI_API_KEY` (chỉ ghi nếu chưa có sẵn) vào `HKCU\Environment` kèm biến đánh dấu `ARG_LUNA_USER_ENV`, và sẽ tự động gỡ sạch khi tắt gateway (`ARG_LUNA_NO_USER_ENV=1` để tắt hoàn toàn cơ chế này).
 - **Backup & gỡ sạch dễ dàng:** trước khi sửa bất kỳ file settings nào đều lưu bản sao dự phòng `*.arg-luna.bak`, từ chối symlink, ghi file atomic, và `arg-luna uninstall --apply` dọn sạch mọi cấu hình đã đồng bộ, plugin lẫn file Startup.
 - **Khóa Admin tùy chọn:** Studio mặc định hoạt động ngay trên `127.0.0.1` không cần nhập token; nếu muốn siết chặt hơn có thể đặt `ARG_LUNA_ADMIN_TOKEN` hoặc `ARG_LUNA_REQUIRE_ADMIN_TOKEN=1` để bắt buộc Bearer token bên cạnh lớp kiểm tra CSRF Origin.
 
@@ -242,7 +242,7 @@ Thanh tiêu đề hỗ trợ chuyển nhanh ngôn ngữ **`EN | VI`**, đổi gi
 - `POST /v1/responses` — OpenAI Responses API
 - `POST /v1/messages` — Anthropic Messages API
 - `GET /v1/models` & `GET /models` — Danh sách model đã cấu hình
-- `POST /v1internal:*`, `POST /v1alpha:*`, `/aicode/*` — Mixed Mode pass-through & inject catalog/experiment cho Cloud Code / AICode (hỗ trợ cả HTTP và TLS loopback trên cổng `24180`)
+- `POST /v1internal:*`, `POST /v1alpha:*`, `/aicode/*` — Mixed Mode pass-through & inject catalog/experiment cho Cloud Code / AICode (hỗ trợ cả HTTP và TLS loopback trên cổng `27128`)
 - `GET /healthz`, `GET /readyz`, `GET /studio`
 
 ### Danh sách lệnh CLI

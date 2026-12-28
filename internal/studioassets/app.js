@@ -1322,7 +1322,11 @@
         body: JSON.stringify({ target, dryRun: false, remove: true })
       });
       logDiag('POST /api/v1/antigravity/sync (remove)', res);
-      if (res.ok) { toast('Removed owned integration entries', 'ok'); loadAll(); }
+      if (res.ok) {
+        toast('Removed owned integration entries, plugin, and auto-start', 'ok');
+        document.getElementById('alert-restart').classList.remove('hidden');
+        loadAll();
+      }
     });
   };
   document.getElementById('btn-copy-snippet').onclick = async () => {

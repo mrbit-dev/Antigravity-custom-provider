@@ -1118,6 +1118,12 @@ func runSyncAntigravity(args []string, store *config.Store) error {
 	}
 	if !opts.DryRun && opts.Remove {
 		_, _ = service.UninstallUserService("", false)
+		_, _ = plugin.Uninstall(plugin.DefaultInstallPath(), false)
+		_, _ = plugin.RegisterInAntigravityConfig("", false, false)
+	} else if !opts.DryRun && !opts.Remove && (opts.Target == "all" || opts.Target == "app" || opts.Target == "ide") {
+		if _, err := plugin.Install(plugin.DefaultInstallPath(), false); err == nil {
+			_, _ = plugin.RegisterInAntigravityConfig("", true, false)
+		}
 	}
 	return json.NewEncoder(os.Stdout).Encode(res)
 }

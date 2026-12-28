@@ -341,7 +341,16 @@ func TestSyncAntigravityRemovePersistsDisabledAndReenablesOnApply(t *testing.T) 
 		return rec
 	}
 
-	// Remove integration should persist IntegrationDisabled=true.
+	// Pre-create plugin registration & sidecar entry in isolated temp HOME to verify remove cleans both.
+	agyCfgPath := filepath.Join(tmpHome, ".gemini", "config", "config.json")
+	if err := os.MkdirAll(filepath.Dir(agyCfgPath), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(agyCfgPath, []byte(`{"plugins":{"arg-luna":{"enabled":true},"other":{"enabled":true}},"sidecars":{"arg-luna/luna_studio":{"schemaVersion":1},"other/side":{"schemaVersion":1}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Remove integration should persist IntegrationDisabled=true and unregister plugin/sidecar.
 	if rec := do(`{"target":"cli","dryRun":false,"remove":true}`); rec.Code != http.StatusOK {
 		t.Fatalf("remove integration failed: %d %s", rec.Code, rec.Body.String())
 	}
@@ -352,8 +361,15 @@ func TestSyncAntigravityRemovePersistsDisabledAndReenablesOnApply(t *testing.T) 
 	if !loaded.Antigravity.IntegrationDisabled {
 		t.Fatalf("expected IntegrationDisabled=true after remove")
 	}
+	rawAfterRemove, err := os.ReadFile(agyCfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(rawAfterRemove), `"arg-luna"`) || strings.Contains(string(rawAfterRemove), `"arg-luna/luna_studio"`) || !strings.Contains(string(rawAfterRemove), `"other"`) {
+		t.Fatalf("expected arg-luna plugin and sidecar removed from config.json, got: %s", rawAfterRemove)
+	}
 
-	// Re-applying integration should clear IntegrationDisabled=false.
+	// Re-applying integration should clear IntegrationDisabled=false and re-register plugin.
 	if rec := do(`{"target":"cli","dryRun":false,"remove":false}`); rec.Code != http.StatusOK {
 		t.Fatalf("apply integration failed: %d %s", rec.Code, rec.Body.String())
 	}
@@ -363,5 +379,12 @@ func TestSyncAntigravityRemovePersistsDisabledAndReenablesOnApply(t *testing.T) 
 	}
 	if loaded.Antigravity.IntegrationDisabled {
 		t.Fatalf("expected IntegrationDisabled=false after apply")
+	}
+	rawAfterApply, err := os.ReadFile(agyCfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(rawAfterApply), `"arg-luna"`) {
+		t.Fatalf("expected arg-luna plugin restored after apply, got: %s", rawAfterApply)
 	}
 }

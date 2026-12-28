@@ -323,12 +323,22 @@ func RegisterInAntigravityConfig(configPath string, enable bool, dry bool) (bool
 		existing["enabled"] = true
 		plugins["arg-luna"] = existing
 		doc["plugins"] = plugins
-	} else if plugins != nil {
-		delete(plugins, "arg-luna")
-		if len(plugins) == 0 {
-			delete(doc, "plugins")
-		} else {
-			doc["plugins"] = plugins
+	} else {
+		if plugins != nil {
+			delete(plugins, "arg-luna")
+			if len(plugins) == 0 {
+				delete(doc, "plugins")
+			} else {
+				doc["plugins"] = plugins
+			}
+		}
+		if sidecars, ok := doc["sidecars"].(map[string]any); ok && sidecars != nil {
+			delete(sidecars, "arg-luna/luna_studio")
+			if len(sidecars) == 0 {
+				delete(doc, "sidecars")
+			} else {
+				doc["sidecars"] = sidecars
+			}
 		}
 	}
 	after, _ := json.Marshal(doc)

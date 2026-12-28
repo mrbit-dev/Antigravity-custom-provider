@@ -55,7 +55,7 @@ func TestInstallSidecarManifestAndConfigRegistration(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(agyCfgPath), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(agyCfgPath, []byte(`{"plugins":{"chrome-devtools-plugin":{"enabled":true}},"userSettings":{"theme":"dark"}}`), 0600); err != nil {
+	if err := os.WriteFile(agyCfgPath, []byte(`{"plugins":{"chrome-devtools-plugin":{"enabled":true}},"sidecars":{"arg-luna/luna_studio":{"schemaVersion":1},"swarm/swarm_board":{"schemaVersion":1}},"userSettings":{"theme":"dark"}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	changed, err := RegisterInAntigravityConfig(agyCfgPath, true, false)
@@ -71,7 +71,7 @@ func TestInstallSidecarManifestAndConfigRegistration(t *testing.T) {
 		t.Fatalf("Register disable failed: changed=%v err=%v", changedOff, err)
 	}
 	rawCfgOff, _ := os.ReadFile(agyCfgPath)
-	if strings.Contains(string(rawCfgOff), `"arg-luna"`) || !strings.Contains(string(rawCfgOff), `"chrome-devtools-plugin"`) {
+	if strings.Contains(string(rawCfgOff), `"arg-luna"`) || strings.Contains(string(rawCfgOff), `"arg-luna/luna_studio"`) || !strings.Contains(string(rawCfgOff), `"chrome-devtools-plugin"`) || !strings.Contains(string(rawCfgOff), `"swarm/swarm_board"`) {
 		t.Fatalf("unregister failed: %s", rawCfgOff)
 	}
 

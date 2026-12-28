@@ -5,6 +5,7 @@ import (
 	"arg-luna/internal/buildinfo"
 	"arg-luna/internal/config"
 	"arg-luna/internal/discovery"
+	"arg-luna/internal/plugin"
 	"arg-luna/internal/presets"
 	"arg-luna/internal/service"
 	"encoding/json"
@@ -223,8 +224,16 @@ func (s *Server) syncAntigravity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !dry && remove {
-		// Also remove OS auto-start entry so rebooting does not silently re-launch arg-luna.
+		// Also remove OS auto-start entry, Antigravity plugin files, and plugin/sidecar registration
+		// in ~/.gemini/config/config.json so Antigravity no longer shows the plugin or sidecar.
 		_, _ = service.UninstallUserService("", false)
+		_, _ = plugin.Uninstall(plugin.DefaultInstallPath(), false)
+		_, _ = plugin.RegisterInAntigravityConfig("", false, false)
+	} else if !dry && !remove {
+		// Ensure companion plugin and registration are restored when re-applying integration.
+		if _, err := plugin.Install(plugin.DefaultInstallPath(), false); err == nil {
+			_, _ = plugin.RegisterInAntigravityConfig("", true, false)
+		}
 	}
 	writeJSON(w, http.StatusOK, res)
 }

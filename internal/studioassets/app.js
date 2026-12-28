@@ -100,6 +100,8 @@
       'account.chatgpt_done': 'Connected ChatGPT account',
       'account.reset_cooldowns': 'Reset cooldowns',
       'account.pool_options': 'Pool strategy, manual account & OAuth PKCE',
+      'account.empty_pool': 'No OAuth or extra pooled accounts yet. Inline provider API keys are managed in Section 5 below.',
+      'provider.encrypted_key': 'Encrypted key',
       'activity.desc': 'Live request inspector showing every call routed through the gateway with status codes, token usage, latency, streaming flags, and upstream error details.',
       'activity.all': 'All',
       'activity.errors': 'Errors',
@@ -249,6 +251,8 @@
       'account.chatgpt_done': 'Đã kết nối tài khoản ChatGPT',
       'account.reset_cooldowns': 'Reset cooldown',
       'account.pool_options': 'Chiến lược xoay vòng, thêm tài khoản thủ công & OAuth PKCE',
+      'account.empty_pool': 'Chưa có tài khoản OAuth hay tài khoản xoay vòng nào. API key của từng provider được quản lý gọn tại mục 5 bên dưới.',
+      'provider.encrypted_key': 'Key đã mã hoá',
       'activity.desc': 'Nhật ký thời gian thực ghi lại mọi request đi qua gateway kèm mã HTTP, lượng token, độ trễ, chế độ stream và chi tiết lỗi phía upstream.',
       'activity.all': 'Tất cả',
       'activity.errors': 'Lỗi',
@@ -1317,13 +1321,21 @@
     const acctList = document.getElementById('accountsList');
     acctList.textContent = '';
     const accts = Array.isArray(ac.accounts) ? ac.accounts : [];
-    document.getElementById('acct-pool-badge').textContent = accts.length + ' configured';
+    const inlineKeyProviders = new Set();
+    const pooledAccts = accts.filter(a => {
+      if (a.provider && a.provider !== 'chatgpt' && a.id === a.provider + '-key') {
+        inlineKeyProviders.add(a.provider);
+        return false;
+      }
+      return true;
+    });
+    document.getElementById('acct-pool-badge').textContent = pooledAccts.length + ' configured';
     const sumAcct = document.getElementById('connect-sum-acct');
-    if (sumAcct) sumAcct.textContent = String(accts.length);
-    if (accts.length === 0) {
-      acctList.appendChild(el('div', { className: 'mut', text: 'No pooled accounts yet. Providers use encrypted inline keys or env vars automatically.' }));
+    if (sumAcct) sumAcct.textContent = String(pooledAccts.length);
+    if (pooledAccts.length === 0) {
+      acctList.appendChild(el('div', { className: 'mut', text: t('account.empty_pool') }));
     } else {
-      accts.forEach(a => {
+      pooledAccts.forEach(a => {
         const cdTxt = a.cooldownUntil && !a.cooldownUntil.startsWith('0001-') ? ('cooldown until ' + a.cooldownUntil) : 'active';
         acctList.appendChild(el('div', { className: 'list-row' }, [
           el('div', { style: 'display:flex;align-items:center;gap:7px;flex-wrap:wrap;' }, [
@@ -1372,6 +1384,7 @@
             el('strong', { text: p.name || p.id }),
             el('span', { className: 'badge b-gray', text: p.api }),
             el('span', { className: 'badge ' + (onM > 0 ? 'b-ok' : 'b-gray'), text: onM + '/' + allM.length + ' on' }),
+            inlineKeyProviders.has(p.id) ? el('span', { className: 'badge b-ok', text: t('provider.encrypted_key') }) : null,
             p.apiKeyEnv ? el('span', { className: 'badge b-warn', text: '$' + p.apiKeyEnv }) : null,
             el('span', { className: 'mut mono', text: p.baseUrl })
           ]),

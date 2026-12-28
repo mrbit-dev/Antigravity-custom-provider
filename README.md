@@ -23,6 +23,7 @@
 
 <p align="center">
   <a href="#install-in-one-command">Install</a> ·
+  <a href="#luna-studio-screenshots">Screenshots</a> ·
   <a href="#what-it-does">What it does</a> ·
   <a href="#why-arg-luna">Why</a> ·
   <a href="#unlock-orchestrator-and-swarm">Orchestrator &amp; /swarm</a> ·
@@ -31,6 +32,10 @@
   <a href="#common-questions">FAQ</a> ·
   <a href="#account-safety-and-antigravity-terms">Security</a> ·
   <a href="#license--provenance">License</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/studio-models.png" alt="Luna Studio — Model catalog with search, status filters, bulk toggles, and pagination" width="820" />
 </p>
 
 ---
@@ -63,6 +68,20 @@ Adds `arg-luna` to your binary directory (`%LOCALAPPDATA%\arg-luna\bin` on Windo
 
 > [!NOTE]
 > Something look wrong after setup? Run `arg-luna doctor` to probe live routes, `arg-luna verify` to inspect every link in the Antigravity picker chain, or open **Luna Studio** at `http://127.0.0.1:24180/studio`.
+
+## Luna Studio Screenshots
+
+> Embedded bilingual web UI (`EN | VI`, instant Light/Dark toggle, one-click Shutdown) served at `http://127.0.0.1:24180/studio` and inside Antigravity as an official sidecar plugin.
+
+| **Models — Search, Filters, Bulk Toggles & Pagination** | **Connect — 19 Presets, Local Discovery, Proxy & OAuth Pool** |
+| :---: | :---: |
+| ![Luna Studio Models](docs/screenshots/studio-models.png) | ![Luna Studio Connect](docs/screenshots/studio-connect.png) |
+| Filter by `All / Enabled / Disabled / Free`, bulk enable/disable large catalogs like OpenRouter (450+ models), 10-per-page pagination, live `Probe` & `Tool Test`. | 5 clear zones: Cloud/Local Presets, Ollama/LM Studio/vLLM auto-discovery, Custom Proxy, ChatGPT Web OAuth PKCE & Multi-Account Pool. |
+
+| **Usage — Live KPIs, Traffic/Token Trends & Circuit Breakers** | **Integration — Antigravity, Claude Code, Codex CLI & OpenCode** |
+| :---: | :---: |
+| ![Luna Studio Usage](docs/screenshots/studio-usage.png) | ![Luna Studio Integration](docs/screenshots/studio-integration.png) |
+| Real-time request/error KPIs, cache hit rate, P50/P95 latency, 24h/14d Requests & Tokens chart, token composition bar, top models, and JSON/CSV export. | Strictly opt-in 4-point Antigravity sync (Apply/Remove symmetry) plus one-click Preview/Apply/Remove for **Claude Code**, **OpenAI Codex CLI**, and **OpenCode**. |
 
 ## What it does
 

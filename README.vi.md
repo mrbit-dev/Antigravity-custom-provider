@@ -23,6 +23,7 @@
 
 <p align="center">
   <a href="#cài-đặt-chỉ-một-lệnh">Cài đặt</a> ·
+  <a href="#giao-diện-luna-studio">Ảnh giao diện</a> ·
   <a href="#tổng-quan">Tổng quan</a> ·
   <a href="#vì-sao-chọn-arg-luna">Vì sao chọn Arg-Luna</a> ·
   <a href="#mở-khóa-orchestrator-và-swarm">Orchestrator &amp; /swarm</a> ·
@@ -31,6 +32,10 @@
   <a href="#câu-hỏi-thường-gặp">FAQ</a> ·
   <a href="#an-toàn-tài-khoản-và-điều-khoản-antigravity">Bảo mật</a> ·
   <a href="#giấy-phép--nguồn-gốc">Giấy phép</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/studio-models.png" alt="Luna Studio — Quản lý danh mục model, bộ lọc, bật/tắt hàng loạt và phân trang" width="820" />
 </p>
 
 ---
@@ -63,6 +68,20 @@ Lệnh cài sẽ đưa `arg-luna` vào thư mục binary (`%LOCALAPPDATA%\arg-lu
 
 > [!NOTE]
 > Nếu cần kiểm tra nhanh sau khi cài: chạy `arg-luna doctor` để test kết nối từng model, chạy `arg-luna verify` để rà chuỗi đồng bộ lên Antigravity, hoặc mở **Luna Studio** tại `http://127.0.0.1:24180/studio`.
+
+## Giao diện Luna Studio
+
+> Giao diện web nhúng song ngữ (`EN | VI`, chuyển Sáng/Tối tức thì, nút tắt Studio ngay trên UI) chạy tại `http://127.0.0.1:24180/studio` hoặc mở trực tiếp làm sidecar plugin bên trong Antigravity.
+
+| **Mô hình (`Models`) — Lọc, Bật/Tắt hàng loạt & Phân trang** | **Kết nối (`Connect`) — 19 Preset, Quét Local, Proxy & OAuth** |
+| :---: | :---: |
+| ![Luna Studio Models](docs/screenshots/studio-models.png) | ![Luna Studio Connect](docs/screenshots/studio-connect.png) |
+| Lọc nhanh `Tất cả / Đang bật / Đang tắt / Miễn phí`, tắt hết / bật đúng model cần dùng cho catalog hàng trăm model như OpenRouter, phân trang 10 model/trang, hỗ trợ `Probe` & `Tool Test`. | Chia rõ 5 khu vực: Preset Cloud/Local, tự động quét Ollama/LM Studio/vLLM, Custom Proxy, đăng nhập ChatGPT Web OAuth PKCE & Multi-Account Pool. |
+
+| **Thống kê (`Usage`) — KPI, Biểu đồ Request/Token & Breaker** | **Tích hợp (`Integration`) — Antigravity, Claude Code, Codex, OpenCode** |
+| :---: | :---: |
+| ![Luna Studio Usage](docs/screenshots/studio-usage.png) | ![Luna Studio Integration](docs/screenshots/studio-integration.png) |
+| 4 thẻ KPI, tỉ lệ cache hit, độ trễ P50/P95, biểu đồ 24h/14d chuyển đổi Request & Token, thanh cơ cấu token, Top model và xuất JSON/CSV. | Đồng bộ 4 điểm đối xứng cho Antigravity (bấm Gỡ là tháo sạch) kèm tích hợp độc lập có Preview/Apply/Remove cho **Claude Code**, **OpenAI Codex CLI** và **OpenCode**. |
 
 ## Tổng quan
 

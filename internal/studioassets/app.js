@@ -51,10 +51,27 @@
       'usage.kpi_cache': 'Cache hit rate',
       'usage.kpi_latency': 'Average latency',
       'usage.kpi_tokens': 'Total tokens',
-      'usage.traffic_title': 'Traffic & cache share',
+      'usage.traffic_title': 'Traffic & token trends',
       'usage.legend_requests': 'Requests',
       'usage.legend_cached': 'Cached',
       'usage.legend_errors': 'Errors',
+      'usage.metric_req': 'Requests',
+      'usage.metric_tok': 'Tokens',
+      'usage.token_breakdown': 'Token composition',
+      'usage.tok_input': 'Input',
+      'usage.tok_output': 'Output',
+      'usage.tok_cached': 'Cached',
+      'usage.top_models': 'Top models',
+      'usage.health_dist': 'HTTP status & routes',
+      'usage.http_status': 'Status codes',
+      'usage.endpoints': 'Endpoints',
+      'usage.breakers': 'Circuit breakers',
+      'usage.by_provider': 'Provider performance',
+      'usage.recent_req': 'Recent requests',
+      'usage.view_all': 'View all activity →',
+      'pager.prev': '← Prev',
+      'pager.next': 'Next →',
+      'pager.showing': 'Showing',
       'provider.add_heading': 'Add API provider',
       'provider.add_desc': 'Pick from 19 built-in presets or scan Ollama, LM Studio, vLLM, and llama.cpp locally.',
       'provider.add_btn': 'Add provider',
@@ -152,10 +169,27 @@
       'usage.kpi_cache': 'Tỉ lệ cache hit',
       'usage.kpi_latency': 'Độ trễ TB',
       'usage.kpi_tokens': 'Tổng token',
-      'usage.traffic_title': 'Lưu lượng & tỉ lệ cache',
+      'usage.traffic_title': 'Biểu đồ lưu lượng & token',
       'usage.legend_requests': 'Request',
       'usage.legend_cached': 'Cached',
       'usage.legend_errors': 'Lỗi',
+      'usage.metric_req': 'Request',
+      'usage.metric_tok': 'Token',
+      'usage.token_breakdown': 'Cơ cấu token',
+      'usage.tok_input': 'Đầu vào',
+      'usage.tok_output': 'Đầu ra',
+      'usage.tok_cached': 'Đã cache',
+      'usage.top_models': 'Top mô hình',
+      'usage.health_dist': 'Trạng thái HTTP & tuyến',
+      'usage.http_status': 'Mã phản hồi',
+      'usage.endpoints': 'Endpoint',
+      'usage.breakers': 'Circuit breaker',
+      'usage.by_provider': 'Hiệu năng theo nhà cung cấp',
+      'usage.recent_req': 'Request gần đây',
+      'usage.view_all': 'Xem toàn bộ hoạt động →',
+      'pager.prev': '← Trước',
+      'pager.next': 'Sau →',
+      'pager.showing': 'Hiển thị',
       'provider.add_heading': 'Thêm nhà cung cấp API',
       'provider.add_desc': 'Chọn từ 19 preset dựng sẵn hoặc quét Ollama, LM Studio, vLLM, llama.cpp trên máy.',
       'provider.add_btn': 'Thêm provider',
@@ -212,8 +246,11 @@
     lang: localStorage.getItem(LANG_KEY) || 'en',
     theme: localStorage.getItem(THEME_KEY) || 'auto',
     chartRange: 'hourly',
+    chartMetric: 'requests',
     feedFilter: '',
     modelFilter: 'all',
+    providerPages: {},
+    pageSize: 10,
     presetCategory: 'all',
     config: null,
     overview: null,
@@ -261,18 +298,27 @@
 
   function syncTheme() {
     const root = document.documentElement;
+    let effective = 'light';
     if (state.theme === 'light' || state.theme === 'dark') {
-      root.setAttribute('data-theme-override', state.theme);
-      root.setAttribute('data-theme', state.theme);
+      effective = state.theme;
+      root.setAttribute('data-theme-override', effective);
+      root.setAttribute('data-theme', effective);
     } else {
       root.removeAttribute('data-theme-override');
       const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
       const hostBg = getComputedStyle(root).getPropertyValue('--background').trim();
       const isDarkHost = hostBg && /^#([0-2]|1)/i.test(hostBg);
-      root.setAttribute('data-theme', (isDarkHost || prefersDark) ? 'dark' : 'light');
+      effective = (isDarkHost || prefersDark) ? 'dark' : 'light';
+      root.setAttribute('data-theme', effective);
     }
     const btn = document.getElementById('btn-theme');
-    if (btn) btn.title = 'Theme: ' + state.theme;
+    if (btn) {
+      btn.title = effective === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+      btn.setAttribute('aria-pressed', effective === 'dark' ? 'true' : 'false');
+      btn.innerHTML = effective === 'dark'
+        ? '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.75v1.5M8 12.75v1.5M3.58 3.58l1.06 1.06M11.36 11.36l1.06 1.06M1.75 8h1.5M12.75 8h1.5M3.58 12.42l1.06-1.06M11.36 4.64l1.06-1.06"/></svg>'
+        : '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.8A5.75 5.75 0 0 1 6.2 2.5a5.75 5.75 0 1 0 7.3 7.3z"/></svg>';
+    }
   }
 
   function el(tag, attrs, children) {
@@ -397,17 +443,26 @@
 
   document.getElementById('lang-toggle').onclick = (e) => {
     const btn = e.target.closest('.seg-btn');
-    if (btn) applyLang(btn.getAttribute('data-lang'));
+    if (!btn) return;
+    applyLang(btn.getAttribute('data-lang'));
+    renderModelsTab();
+    renderUsageTab();
   };
 
   document.getElementById('btn-theme').onclick = () => {
-    const order = ['auto', 'light', 'dark'];
-    state.theme = order[(order.indexOf(state.theme) + 1) % order.length];
+    const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    state.theme = cur === 'dark' ? 'light' : 'dark';
     localStorage.setItem(THEME_KEY, state.theme);
     syncTheme();
   };
 
-  document.getElementById('btn-refresh').onclick = () => loadAll();
+  document.getElementById('btn-refresh').onclick = () => {
+    const btn = document.getElementById('btn-refresh');
+    btn.classList.remove('spinning');
+    void btn.offsetWidth;
+    btn.classList.add('spinning');
+    loadAll();
+  };
   const triggerShutdown = () => {
     askConfirm(t('shutdown.title'), t('shutdown.msg'), t('shutdown.confirm'), async () => {
       const res = await api('/api/v1/shutdown', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
@@ -612,8 +667,18 @@
       if (models.length === 0) {
         grp.appendChild(el('div', { style: 'padding:12px 14px;', className: 'mut', text: 'No models listed.' }));
       }
-      models.forEach(m => {
-        visibleCount++;
+      visibleCount += models.length;
+      const pageSize = state.pageSize || 10;
+      const totalPages = Math.max(1, Math.ceil(models.length / pageSize));
+      let page = state.providerPages[p.id] || 1;
+      if (page > totalPages) page = totalPages;
+      if (page < 1) page = 1;
+      state.providerPages[p.id] = page;
+
+      const startIdx = (page - 1) * pageSize;
+      const pageModels = models.slice(startIdx, startIdx + pageSize);
+
+      pageModels.forEach(m => {
         const routeName = m.alias || m.id;
         const isDef = defModel === routeName;
         const row = el('div', { className: 'model-row' });
@@ -665,26 +730,83 @@
             });
           }}),
           switchEl(m.enabled, async (e) => {
+            const nextVal = e.target.checked;
+            m.enabled = nextVal;
+            renderModelsTab();
             const res = await api('/api/v1/models/toggle', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ providerId: p.id, modelId: m.id, enabled: e.target.checked })
+              body: JSON.stringify({ providerId: p.id, modelId: m.id, enabled: nextVal })
             });
-            if (res.ok) { toast(routeName + (e.target.checked ? ' enabled' : ' disabled'), 'ok'); loadAll(); }
+            if (res.ok) {
+              toast(routeName + (nextVal ? ' enabled' : ' disabled'), 'ok');
+              loadAll();
+            } else {
+              m.enabled = !nextVal;
+              renderModelsTab();
+              toast((res.data && res.data.error) || ('HTTP ' + res.status), 'err');
+            }
           })
         ]));
         grp.appendChild(row);
       });
+
+      if (totalPages > 1) {
+        const endNum = Math.min(startIdx + pageSize, models.length);
+        const controls = [];
+        const goPage = (targetPage) => {
+          state.providerPages[p.id] = targetPage;
+          renderModelsTab();
+        };
+        const prevBtn = el('button', { type: 'button', className: 'pager-btn', text: t('pager.prev'), onclick: () => goPage(page - 1) });
+        if (page <= 1) prevBtn.disabled = true;
+        controls.push(prevBtn);
+
+        const pages = [];
+        pages.push(1);
+        const winStart = Math.max(2, page - 1);
+        const winEnd = Math.min(totalPages - 1, page + 1);
+        if (winStart > 2) pages.push('...');
+        for (let i = winStart; i <= winEnd; i++) pages.push(i);
+        if (winEnd < totalPages - 1) pages.push('...');
+        if (totalPages > 1) pages.push(totalPages);
+
+        pages.forEach(pg => {
+          if (pg === '...') {
+            controls.push(el('span', { className: 'pager-ellipsis', text: '…' }));
+          } else {
+            controls.push(el('button', {
+              type: 'button',
+              className: 'pager-btn' + (pg === page ? ' active' : ''),
+              text: String(pg),
+              onclick: () => goPage(pg)
+            }));
+          }
+        });
+
+        const nextBtn = el('button', { type: 'button', className: 'pager-btn', text: t('pager.next'), onclick: () => goPage(page + 1) });
+        if (page >= totalPages) nextBtn.disabled = true;
+        controls.push(nextBtn);
+
+        grp.appendChild(el('div', { className: 'pager' }, [
+          el('span', { className: 'pager-info', text: t('pager.showing') + ' ' + (startIdx + 1) + '–' + endNum + ' / ' + models.length }),
+          el('div', { className: 'pager-controls' }, controls)
+        ]));
+      }
       box.appendChild(grp);
     });
     document.getElementById('catalog-count').textContent = visibleCount + ' / ' + totalCount + ' models (' + totalEnabled + ' on)';
   }
 
-  document.getElementById('model-search').oninput = renderModelsTab;
+  document.getElementById('model-search').oninput = () => {
+    state.providerPages = {};
+    renderModelsTab();
+  };
   document.getElementById('model-status-filter').onclick = (e) => {
     const btn = e.target.closest('.seg-btn');
     if (!btn) return;
     state.modelFilter = btn.getAttribute('data-filter') || 'all';
+    state.providerPages = {};
     document.querySelectorAll('#model-status-filter .seg-btn').forEach(b => {
       const on = b === btn;
       b.classList.toggle('active', on);
@@ -715,73 +837,127 @@
     }
   };
 
+  function formatCompact(n) {
+    const v = Number(n || 0);
+    if (v >= 1000000) return (v / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (v >= 1000) return (v / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+    return String(Math.round(v));
+  }
+
   function renderChart() {
     const wrap = document.getElementById('chart-wrap');
     wrap.textContent = '';
     const buckets = state.series || [];
+    const legend = document.getElementById('chart-legend');
+    const metric = state.chartMetric || 'requests';
+    if (legend) legend.style.visibility = metric === 'requests' ? 'visible' : 'hidden';
+
     if (buckets.length === 0) {
       wrap.appendChild(el('div', { className: 'mut', text: 'No traffic recorded yet.' }));
       return;
     }
-    const maxVal = Math.max(1, ...buckets.map(b => b.requests || 0));
-    const W = 700;
-    const H = 110;
-    const padB = 18;
-    const barArea = H - padB - 6;
-    const step = W / buckets.length;
+    const maxVal = Math.max(1, ...buckets.map(b => metric === 'tokens' ? (b.tokens || 0) : (b.requests || 0)));
+    const W = 720;
+    const H = 136;
+    const padL = 34;
+    const padT = 8;
+    const padB = 20;
+    const plotW = W - padL - 6;
+    const barArea = H - padT - padB;
+    const step = plotW / buckets.length;
     const bw = Math.max(6, Math.min(22, step - 4));
 
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg');
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-    svg.setAttribute('style', 'width:100%;height:110px;display:block;overflow:visible;');
+    svg.setAttribute('style', 'width:100%;height:136px;display:block;overflow:visible;');
+
+    [0, 0.5, 1].forEach(frac => {
+      const y = padT + barArea * (1 - frac);
+      const line = document.createElementNS(svgNS, 'line');
+      line.setAttribute('x1', padL);
+      line.setAttribute('x2', W - 6);
+      line.setAttribute('y1', y);
+      line.setAttribute('y2', y);
+      line.setAttribute('stroke', 'var(--luna-line)');
+      line.setAttribute('stroke-dasharray', frac === 0 ? '' : '3 3');
+      svg.appendChild(line);
+
+      const lbl = document.createElementNS(svgNS, 'text');
+      lbl.setAttribute('x', padL - 6);
+      lbl.setAttribute('y', y + 3);
+      lbl.setAttribute('text-anchor', 'end');
+      lbl.setAttribute('fill', 'var(--luna-fg-faint)');
+      lbl.setAttribute('font-size', '9.5');
+      lbl.textContent = formatCompact(Math.round(maxVal * frac));
+      svg.appendChild(lbl);
+    });
 
     buckets.forEach((b, idx) => {
-      const cx = idx * step + (step - bw) / 2;
-      const totalH = ((b.requests || 0) / maxVal) * barArea;
-      const errH = Math.min(totalH, ((b.errors || 0) / maxVal) * barArea);
-      const cacheH = Math.min(totalH - errH, ((b.cached || 0) / maxVal) * barArea);
-      const baseH = Math.max(0, totalH - errH - cacheH);
+      const cx = padL + idx * step + (step - bw) / 2;
+      const g = document.createElementNS(svgNS, 'g');
+      g.setAttribute('class', 'chart-bar');
+
+      const tip = document.createElementNS(svgNS, 'title');
+      tip.textContent = (b.label || '') + ': ' + (b.requests || 0) + ' req · ' + (b.cached || 0) + ' cached · ' + (b.errors || 0) + ' err · ' + formatCompact(b.tokens || 0) + ' tok';
+      g.appendChild(tip);
 
       const bg = document.createElementNS(svgNS, 'rect');
       bg.setAttribute('x', cx);
-      bg.setAttribute('y', 6);
+      bg.setAttribute('y', padT);
       bg.setAttribute('width', bw);
       bg.setAttribute('height', barArea);
-      bg.setAttribute('rx', 2);
+      bg.setAttribute('rx', 3);
       bg.setAttribute('fill', 'var(--luna-fill)');
-      svg.appendChild(bg);
+      g.appendChild(bg);
 
-      let yTop = H - padB;
-      if (baseH > 0) {
-        yTop -= baseH;
-        const r = document.createElementNS(svgNS, 'rect');
-        r.setAttribute('x', cx); r.setAttribute('y', yTop);
-        r.setAttribute('width', bw); r.setAttribute('height', baseH);
-        r.setAttribute('rx', 2); r.setAttribute('fill', 'var(--luna-primary)');
-        svg.appendChild(r);
+      let yTop = padT + barArea;
+      if (metric === 'tokens') {
+        const tokH = ((b.tokens || 0) / maxVal) * barArea;
+        if (tokH > 0) {
+          yTop -= tokH;
+          const r = document.createElementNS(svgNS, 'rect');
+          r.setAttribute('x', cx); r.setAttribute('y', yTop);
+          r.setAttribute('width', bw); r.setAttribute('height', tokH);
+          r.setAttribute('rx', 3); r.setAttribute('fill', 'var(--luna-primary)');
+          g.appendChild(r);
+        }
+      } else {
+        const totalH = ((b.requests || 0) / maxVal) * barArea;
+        const errH = Math.min(totalH, ((b.errors || 0) / maxVal) * barArea);
+        const cacheH = Math.min(totalH - errH, ((b.cached || 0) / maxVal) * barArea);
+        const baseH = Math.max(0, totalH - errH - cacheH);
+        if (baseH > 0) {
+          yTop -= baseH;
+          const r = document.createElementNS(svgNS, 'rect');
+          r.setAttribute('x', cx); r.setAttribute('y', yTop);
+          r.setAttribute('width', bw); r.setAttribute('height', baseH);
+          r.setAttribute('rx', 2); r.setAttribute('fill', 'var(--luna-primary)');
+          g.appendChild(r);
+        }
+        if (cacheH > 0) {
+          yTop -= cacheH;
+          const r = document.createElementNS(svgNS, 'rect');
+          r.setAttribute('x', cx); r.setAttribute('y', yTop);
+          r.setAttribute('width', bw); r.setAttribute('height', cacheH);
+          r.setAttribute('fill', 'var(--luna-success)');
+          g.appendChild(r);
+        }
+        if (errH > 0) {
+          yTop -= errH;
+          const r = document.createElementNS(svgNS, 'rect');
+          r.setAttribute('x', cx); r.setAttribute('y', yTop);
+          r.setAttribute('width', bw); r.setAttribute('height', errH);
+          r.setAttribute('rx', 2); r.setAttribute('fill', 'var(--luna-error)');
+          g.appendChild(r);
+        }
       }
-      if (cacheH > 0) {
-        yTop -= cacheH;
-        const r = document.createElementNS(svgNS, 'rect');
-        r.setAttribute('x', cx); r.setAttribute('y', yTop);
-        r.setAttribute('width', bw); r.setAttribute('height', cacheH);
-        r.setAttribute('fill', 'var(--luna-success)');
-        svg.appendChild(r);
-      }
-      if (errH > 0) {
-        yTop -= errH;
-        const r = document.createElementNS(svgNS, 'rect');
-        r.setAttribute('x', cx); r.setAttribute('y', yTop);
-        r.setAttribute('width', bw); r.setAttribute('height', errH);
-        r.setAttribute('fill', 'var(--luna-error)');
-        svg.appendChild(r);
-      }
+      svg.appendChild(g);
 
       if (idx === 0 || idx === buckets.length - 1 || idx % 4 === 0) {
         const tx = document.createElementNS(svgNS, 'text');
         tx.setAttribute('x', cx + bw / 2);
-        tx.setAttribute('y', H - 3);
+        tx.setAttribute('y', H - 4);
         tx.setAttribute('text-anchor', 'middle');
         tx.setAttribute('fill', 'var(--luna-fg-faint)');
         tx.setAttribute('font-size', '10');
@@ -798,34 +974,186 @@
     document.getElementById('meta-endpoint').textContent = ov.listen || '127.0.0.1:24180';
     document.getElementById('meta-uptime').textContent = formatDuration(ov.uptimeSec !== undefined ? ov.uptimeSec : st.uptimeSec);
 
-    document.getElementById('k-req').textContent = st.total !== undefined ? String(st.total) : '0';
-    document.getElementById('k-err').textContent = (st.errorCount || 0) + ' errors';
+    const totalReq = st.total || 0;
+    const errCount = st.errorCount || 0;
+    const okCount = Math.max(0, totalReq - errCount);
+    const successRate = totalReq > 0 ? Math.round((okCount / totalReq) * 1000) / 10 : 100;
+
+    document.getElementById('k-req').textContent = formatCompact(totalReq);
+    document.getElementById('k-err').textContent = errCount + ' errors · ' + okCount + ' ok';
+    const succBadge = document.getElementById('k-success-badge');
+    if (succBadge) {
+      succBadge.textContent = totalReq > 0 ? (successRate + '% ok') : 'idle';
+      succBadge.className = 'badge ' + (totalReq === 0 ? 'b-gray' : (successRate >= 95 ? 'b-ok' : (successRate >= 80 ? 'b-warn' : 'b-err')));
+    }
+
     document.getElementById('k-cache').textContent = (st.cacheHitRate || 0) + '%';
-    document.getElementById('k-ctok').textContent = (st.totalCachedTokens || 0) + ' cached tok';
+    document.getElementById('k-ctok').textContent = formatCompact(st.totalCachedTokens || 0) + ' cached tok';
     document.getElementById('k-lat').textContent = Math.round(st.avgLatencyMs || 0) + ' ms';
-    document.getElementById('k-p95').textContent = 'P50 ' + (st.p50LatencyMs || 0) + ' / P95 ' + (st.p95LatencyMs || 0);
-    document.getElementById('k-tok').textContent = String(st.totalTokens || 0);
-    document.getElementById('k-tok-split').textContent = (st.totalInputTokens || 0) + ' in / ' + (st.totalOutputTokens || 0) + ' out';
+    document.getElementById('k-p95').textContent = 'P50 ' + (st.p50LatencyMs || 0) + 'ms · P95 ' + (st.p95LatencyMs || 0) + 'ms';
+
+    const inTok = st.totalInputTokens || 0;
+    const outTok = st.totalOutputTokens || 0;
+    const cacheTok = st.totalCachedTokens || 0;
+    const totalTok = st.totalTokens || (inTok + outTok);
+    document.getElementById('k-tok').textContent = formatCompact(totalTok);
+    document.getElementById('k-tok-split').textContent = formatCompact(inTok) + ' in / ' + formatCompact(outTok) + ' out';
+
+    const tokSum = Math.max(1, inTok + outTok + cacheTok);
+    const nonCachedIn = Math.max(0, inTok - cacheTok);
+    const segSum = Math.max(1, nonCachedIn + outTok + cacheTok);
+    document.getElementById('tok-total-label').textContent = totalTok.toLocaleString() + ' tokens';
+    document.getElementById('tok-seg-in').style.width = ((nonCachedIn / segSum) * 100).toFixed(1) + '%';
+    document.getElementById('tok-seg-out').style.width = ((outTok / segSum) * 100).toFixed(1) + '%';
+    document.getElementById('tok-seg-cache').style.width = ((cacheTok / segSum) * 100).toFixed(1) + '%';
+    document.getElementById('tok-in-val').textContent = formatCompact(inTok) + (totalTok > 0 ? ' (' + Math.round((inTok / tokSum) * 100) + '%)' : '');
+    document.getElementById('tok-out-val').textContent = formatCompact(outTok) + (totalTok > 0 ? ' (' + Math.round((outTok / tokSum) * 100) + '%)' : '');
+    document.getElementById('tok-cache-val').textContent = formatCompact(cacheTok) + (totalTok > 0 ? ' (' + Math.round((cacheTok / tokSum) * 100) + '%)' : '');
+
+    const modBox = document.getElementById('usage-models');
+    modBox.textContent = '';
+    const byModel = Object.entries(st.byModel || {}).sort((a, b) => b[1] - a[1]);
+    document.getElementById('top-models-count').textContent = byModel.length + ' models';
+    if (byModel.length === 0) {
+      modBox.appendChild(el('div', { className: 'mut', text: 'No model traffic yet.' }));
+    } else {
+      const maxModReq = Math.max(1, byModel[0][1]);
+      byModel.slice(0, 6).forEach(([modelName, cnt]) => {
+        const pct = Math.max(4, Math.round((cnt / maxModReq) * 100));
+        const share = totalReq > 0 ? Math.round((cnt / totalReq) * 100) : 0;
+        modBox.appendChild(el('div', { className: 'bar-item' }, [
+          el('div', { className: 'bar-row-head' }, [
+            el('span', { className: 'bar-name', text: modelName, title: modelName }),
+            el('span', { className: 'bar-val', text: cnt + ' req (' + share + '%)' })
+          ]),
+          el('div', { className: 'track' }, [el('div', { className: 'fill', style: 'width:' + pct + '%' })])
+        ]));
+      });
+    }
+
+    const stBox = document.getElementById('usage-statuses');
+    stBox.textContent = '';
+    const byStatus = Object.entries(st.byStatus || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
+    if (byStatus.length === 0) {
+      stBox.appendChild(el('span', { className: 'mut', text: '—' }));
+    } else {
+      byStatus.forEach(([code, cnt]) => {
+        const c = Number(code);
+        const cls = c >= 500 ? 'err' : (c >= 400 ? 'warn' : 'ok');
+        stBox.appendChild(el('span', { className: 'stat-pill ' + cls, text: code + ': ' + cnt }));
+      });
+    }
+
+    const epBox = document.getElementById('usage-endpoints');
+    epBox.textContent = '';
+    const byEp = Object.entries(st.byEndpoint || {}).sort((a, b) => b[1] - a[1]);
+    if (byEp.length === 0) {
+      epBox.appendChild(el('span', { className: 'mut', text: '—' }));
+    } else {
+      byEp.slice(0, 6).forEach(([ep, cnt]) => {
+        epBox.appendChild(el('span', { className: 'stat-pill mono', text: ep + ' · ' + cnt }));
+      });
+    }
+
+    const brBox = document.getElementById('usage-breakers');
+    brBox.textContent = '';
+    const routes = Object.entries(ov.routes || {});
+    document.getElementById('usage-routes-count').textContent = routes.length + ' routes';
+    if (routes.length === 0) {
+      brBox.appendChild(el('span', { className: 'mut', text: 'No active routes' }));
+    } else {
+      routes.slice(0, 8).forEach(([rtName, brState]) => {
+        const cls = brState === 'closed' ? 'ok' : (brState === 'open' ? 'err' : 'warn');
+        brBox.appendChild(el('span', { className: 'stat-pill ' + cls, text: rtName + ' (' + brState + ')' }));
+      });
+      if (routes.length > 8) {
+        brBox.appendChild(el('span', { className: 'stat-pill', text: '+' + (routes.length - 8) + ' more' }));
+      }
+    }
 
     const provBox = document.getElementById('usage-providers');
     provBox.textContent = '';
     const pStats = st.providerStats || {};
-    const entries = Object.entries(pStats);
-    entries.forEach(([name, ps]) => {
-      const det = el('details', { className: 'usage-prov-item' });
-      det.appendChild(el('summary', {}, [
-        el('div', { style: 'display:flex;align-items:center;gap:8px;' }, [
-          el('strong', { text: name }),
-          el('span', { className: 'badge b-gray', text: ps.requests + ' req' }),
-          ps.errors > 0 ? el('span', { className: 'badge b-err', text: ps.errors + ' err' }) : null
-        ]),
-        el('span', { className: 'mut mono', text: Math.round(ps.avgLatencyMs || 0) + 'ms · ' + (ps.totalTokens || 0) + ' tok' })
-      ]));
-      det.appendChild(el('div', { className: 'usage-prov-detail', text: 'Input: ' + (ps.inputTokens || 0) + ' · Output: ' + (ps.outputTokens || 0) + ' · Cached: ' + (ps.cachedTokens || 0) }));
-      provBox.appendChild(det);
-    });
+    const entries = Object.entries(pStats).sort((a, b) => (b[1].requests || 0) - (a[1].requests || 0));
+    document.getElementById('usage-prov-count').textContent = entries.length + ' providers';
+    if (entries.length === 0) {
+      provBox.appendChild(el('div', { className: 'mut', text: 'No provider traffic recorded yet.' }));
+    } else {
+      const maxProvReq = Math.max(1, ...entries.map(([, ps]) => ps.requests || 0));
+      entries.forEach(([name, ps]) => {
+        const pOk = Math.max(0, (ps.requests || 0) - (ps.errors || 0));
+        const pRate = ps.requests > 0 ? Math.round((pOk / ps.requests) * 100) : 100;
+        const barPct = Math.max(4, Math.round(((ps.requests || 0) / maxProvReq) * 100));
+        const det = el('details', { className: 'usage-prov-item', open: '' });
+        det.appendChild(el('summary', {}, [
+          el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
+            el('strong', { text: name }),
+            el('span', { className: 'badge b-primary', text: (ps.requests || 0) + ' req' }),
+            el('span', { className: 'badge ' + (pRate >= 95 ? 'b-ok' : 'b-warn'), text: pRate + '% ok' }),
+            ps.errors > 0 ? el('span', { className: 'badge b-err', text: ps.errors + ' err' }) : null
+          ]),
+          el('span', { className: 'mut mono', text: Math.round(ps.avgLatencyMs || 0) + 'ms · ' + formatCompact(ps.totalTokens || 0) + ' tok' })
+        ]));
+        det.appendChild(el('div', { className: 'usage-prov-detail' }, [
+          el('div', { className: 'track' }, [el('div', { className: 'fill ok', style: 'width:' + barPct + '%' })]),
+          el('div', { className: 'pill-wrap' }, [
+            el('span', { className: 'stat-pill', text: 'In: ' + formatCompact(ps.inputTokens || 0) }),
+            el('span', { className: 'stat-pill', text: 'Out: ' + formatCompact(ps.outputTokens || 0) }),
+            el('span', { className: 'stat-pill ok', text: 'Cached: ' + formatCompact(ps.cachedTokens || 0) })
+          ])
+        ]));
+        provBox.appendChild(det);
+      });
+    }
+
+    const recBox = document.getElementById('usage-recent');
+    recBox.textContent = '';
+    const recent = (state.activity || []).slice(0, 5);
+    if (recent.length === 0) {
+      recBox.appendChild(el('div', { className: 'mut', text: 'No recent requests yet.' }));
+    } else {
+      const tbl = el('table', { className: 'recent-table' });
+      const thead = el('thead', {}, [el('tr', {}, [
+        el('th', { text: 'Status' }),
+        el('th', { text: 'Model' }),
+        el('th', { text: 'Provider' }),
+        el('th', { text: 'Tokens' }),
+        el('th', { text: 'Latency' })
+      ])]);
+      const tbody = el('tbody');
+      recent.forEach(ev => {
+        const ok = ev.status >= 200 && ev.status < 300;
+        tbody.appendChild(el('tr', {}, [
+          el('td', {}, [el('span', { className: 'badge ' + (ok ? 'b-ok' : 'b-err'), text: String(ev.status || 0) })]),
+          el('td', { className: 'mono', text: ev.model || '—' }),
+          el('td', { text: ev.provider || '—' }),
+          el('td', { className: 'mono', text: formatCompact(ev.totalTokens || 0) }),
+          el('td', { className: 'mono', text: (ev.latencyMs || 0) + 'ms' })
+        ]));
+      });
+      tbl.appendChild(thead);
+      tbl.appendChild(tbody);
+      recBox.appendChild(tbl);
+    }
 
     renderChart();
+  }
+
+  document.getElementById('chart-metric').onclick = (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.chartMetric = btn.getAttribute('data-metric') || 'requests';
+    document.querySelectorAll('#chart-metric .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    renderChart();
+  };
+
+  const viewAllBtn = document.getElementById('btn-view-all-activity');
+  if (viewAllBtn) {
+    viewAllBtn.onclick = () => {
+      switchTab('more');
+      const actBtn = document.querySelector('#more-tabs .subtab[data-sub="activity"]');
+      if (actBtn) actBtn.click();
+    };
   }
 
   document.getElementById('chart-range').onclick = async (e) => {

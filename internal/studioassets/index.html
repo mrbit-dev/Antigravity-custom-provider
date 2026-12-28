@@ -136,38 +136,40 @@
       </div>
 
       <div class="kpi-strip">
-        <div class="kpi-cell">
-          <div class="kl" data-i18n="usage.kpi_requests">Requests</div>
+        <div class="kpi-cell" id="kpi-req-card">
+          <div class="kpi-head"><span class="kl" data-i18n="usage.kpi_requests">Requests</span><span class="badge b-ok" id="k-success-badge">—</span></div>
           <div class="kv" id="k-req">—</div>
           <div class="ks" id="k-err">—</div>
         </div>
-        <div class="kpi-cell">
-          <div class="kl" data-i18n="usage.kpi_cache">Cache hit rate</div>
+        <div class="kpi-cell accent-ok">
+          <div class="kpi-head"><span class="kl" data-i18n="usage.kpi_cache">Cache hit rate</span></div>
           <div class="kv ok" id="k-cache">—</div>
           <div class="ks" id="k-ctok">—</div>
         </div>
-        <div class="kpi-cell">
-          <div class="kl" data-i18n="usage.kpi_latency">Average latency</div>
+        <div class="kpi-cell accent-warn">
+          <div class="kpi-head"><span class="kl" data-i18n="usage.kpi_latency">Average latency</span></div>
           <div class="kv" id="k-lat">—</div>
           <div class="ks" id="k-p95">—</div>
         </div>
         <div class="kpi-cell">
-          <div class="kl" data-i18n="usage.kpi_tokens">Total tokens</div>
+          <div class="kpi-head"><span class="kl" data-i18n="usage.kpi_tokens">Total tokens</span></div>
           <div class="kv" id="k-tok">—</div>
           <div class="ks" id="k-tok-split">—</div>
         </div>
       </div>
 
-      <div class="usage-prov-list" id="usage-providers"></div>
-
       <div class="card">
         <div class="ch">
-          <span class="ch-title" data-i18n="usage.traffic_title">Traffic &amp; cache share</span>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <div class="legend">
+          <span class="ch-title" data-i18n="usage.traffic_title">Traffic &amp; token trends</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="legend" id="chart-legend">
               <span><i class="lg-dot" style="background:var(--luna-primary)"></i><span data-i18n="usage.legend_requests">Requests</span></span>
               <span><i class="lg-dot" style="background:var(--luna-success)"></i><span data-i18n="usage.legend_cached">Cached</span></span>
               <span><i class="lg-dot" style="background:var(--luna-error)"></i><span data-i18n="usage.legend_errors">Errors</span></span>
+            </div>
+            <div class="segmented" id="chart-metric">
+              <button type="button" class="seg-btn active" data-metric="requests" data-i18n="usage.metric_req">Requests</button>
+              <button type="button" class="seg-btn" data-metric="tokens" data-i18n="usage.metric_tok">Tokens</button>
             </div>
             <div class="segmented" id="chart-range">
               <button type="button" class="seg-btn active" data-range="hourly">24h</button>
@@ -176,6 +178,70 @@
           </div>
         </div>
         <div class="chart-wrap" id="chart-wrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="ch">
+          <span class="ch-title" data-i18n="usage.token_breakdown">Token composition</span>
+          <span class="mut mono" id="tok-total-label">0 tokens</span>
+        </div>
+        <div class="tok-bar" id="tok-bar">
+          <div class="tok-seg-in" id="tok-seg-in" style="width:0%"></div>
+          <div class="tok-seg-out" id="tok-seg-out" style="width:0%"></div>
+          <div class="tok-seg-cache" id="tok-seg-cache" style="width:0%"></div>
+        </div>
+        <div class="tok-legend">
+          <span><i class="lg-dot" style="background:var(--luna-primary)"></i><span data-i18n="usage.tok_input">Input</span>: <strong id="tok-in-val">0</strong></span>
+          <span><i class="lg-dot" style="background:var(--luna-warning)"></i><span data-i18n="usage.tok_output">Output</span>: <strong id="tok-out-val">0</strong></span>
+          <span><i class="lg-dot" style="background:var(--luna-success)"></i><span data-i18n="usage.tok_cached">Cached</span>: <strong id="tok-cache-val">0</strong></span>
+        </div>
+      </div>
+
+      <div class="usage-grid">
+        <div class="card">
+          <div class="ch">
+            <span class="ch-title" data-i18n="usage.top_models">Top models</span>
+            <span class="mut" id="top-models-count">0</span>
+          </div>
+          <div class="bar-list" id="usage-models"></div>
+        </div>
+
+        <div class="card">
+          <div class="ch">
+            <span class="ch-title" data-i18n="usage.health_dist">HTTP status &amp; routes</span>
+            <span class="mut" id="usage-routes-count">0</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div>
+              <div class="kl" style="margin-bottom:5px;" data-i18n="usage.http_status">Status codes</div>
+              <div class="pill-wrap" id="usage-statuses"></div>
+            </div>
+            <div>
+              <div class="kl" style="margin-bottom:5px;" data-i18n="usage.endpoints">Endpoints</div>
+              <div class="pill-wrap" id="usage-endpoints"></div>
+            </div>
+            <div>
+              <div class="kl" style="margin-bottom:5px;" data-i18n="usage.breakers">Circuit breakers</div>
+              <div class="pill-wrap" id="usage-breakers"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="ch">
+          <span class="ch-title" data-i18n="usage.by_provider">Provider performance</span>
+          <span class="mut" id="usage-prov-count">0</span>
+        </div>
+        <div class="usage-prov-list" id="usage-providers"></div>
+      </div>
+
+      <div class="card">
+        <div class="ch">
+          <span class="ch-title" data-i18n="usage.recent_req">Recent requests</span>
+          <button type="button" class="ghost-btn sm" id="btn-view-all-activity" data-i18n="usage.view_all">View all activity →</button>
+        </div>
+        <div id="usage-recent" style="overflow-x:auto;"></div>
       </div>
     </section>
 

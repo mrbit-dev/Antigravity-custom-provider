@@ -90,6 +90,15 @@ type Server struct {
 	chatgptMu     sync.Mutex
 	chatgptCancel context.CancelFunc
 	chatgptState  chatgptLoginState
+	shutdownMu    sync.Mutex
+	shutdownFn    func()
+}
+
+// SetShutdownFunc registers a graceful shutdown callback invoked by POST /api/v1/shutdown.
+func (s *Server) SetShutdownFunc(fn func()) {
+	s.shutdownMu.Lock()
+	s.shutdownFn = fn
+	s.shutdownMu.Unlock()
 }
 
 func New(cfg config.Config, r *router.Router, t *telemetry.Store, log *slog.Logger) *Server {
@@ -163,6 +172,7 @@ func NewWithStore(cfg config.Config, st *config.Store, r *router.Router, t *tele
 	mux.Handle("/api/v1/activity", s.requireAdmin(http.HandlerFunc(s.activityStatus)))
 	mux.Handle("/api/v1/mcp", s.requireAdmin(http.HandlerFunc(s.mcpHTTP)))
 	mux.Handle("/api/v1/plugin/status", s.requireAdmin(http.HandlerFunc(s.pluginStatus)))
+	mux.Handle("/api/v1/shutdown", s.requireAdmin(http.HandlerFunc(s.shutdownServer)))
 	mux.HandleFunc("/v1beta/models/", s.gemini)
 	mux.HandleFunc("/v1/models/", s.gemini)
 	s.http = &http.Server{Addr: fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port), Handler: s.middleware(s.dispatch(mux)), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 0, IdleTimeout: 90 * time.Second}

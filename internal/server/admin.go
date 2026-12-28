@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"reflect"
+	"time"
 )
 
 func (s *Server) models(w http.ResponseWriter, r *http.Request) {
@@ -147,7 +148,7 @@ func (s *Server) adminConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp := map[string]any{"ok": true, "reloaded": true, "restartRequired": restartRequired}
-	if r.URL.Query().Get("sync") == "1" || r.URL.Query().Get("sync") == "true" {
+	if (r.URL.Query().Get("sync") == "1" || r.URL.Query().Get("sync") == "true") && !c.Antigravity.IntegrationDisabled {
 		if syncRes, syncErr := antigravity.SyncTargets(c, antigravity.MultiSyncOptions{
 			Target:       "all",
 			DryRun:       false,
@@ -224,18 +225,44 @@ func (s *Server) syncAntigravity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !dry && remove {
-		// Also remove OS auto-start entry, Antigravity plugin files, and plugin/sidecar registration
-		// in ~/.gemini/config/config.json so Antigravity no longer shows the plugin or sidecar.
+		// Remove all 4 integration points: settings/WinEnv (done above), OS auto-start,
+		// Antigravity plugin files, and plugin/sidecar registration in ~/.gemini/config/config.json.
 		_, _ = service.UninstallUserService("", false)
 		_, _ = plugin.Uninstall(plugin.DefaultInstallPath(), false)
 		_, _ = plugin.RegisterInAntigravityConfig("", false, false)
 	} else if !dry && !remove {
-		// Ensure companion plugin and registration are restored when re-applying integration.
+		// Restore all 4 integration points symmetrically when applying integration:
+		// settings/WinEnv (done above), plugin + registration, and OS auto-start descriptor.
 		if _, err := plugin.Install(plugin.DefaultInstallPath(), false); err == nil {
 			_, _ = plugin.RegisterInAntigravityConfig("", true, false)
 		}
+		if exe, err := os.Executable(); err == nil && exe != "" {
+			_, _ = service.InstallUserService(exe, "", false, false, "")
+		}
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) shutdownServer(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	s.shutdownMu.Lock()
+	fn := s.shutdownFn
+	s.shutdownMu.Unlock()
+	if fn == nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "shutdown handler not configured"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "shuttingDown": true})
+	if flusher, ok := w.(http.Flusher); ok {
+		flusher.Flush()
+	}
+	go func() {
+		time.Sleep(150 * time.Millisecond)
+		fn()
+	}()
 }
 
 func (s *Server) detectLocal(w http.ResponseWriter, r *http.Request) {
@@ -305,7 +332,7 @@ func (s *Server) detectLocal(w http.ResponseWriter, r *http.Request) {
 			resp["added"] = added
 			resp["reloaded"] = true
 			resp["restartRequired"] = restartRequired
-			if syncFlag {
+			if syncFlag && !merged.Antigravity.IntegrationDisabled {
 				syncRes, err := antigravity.SyncTargets(merged, antigravity.MultiSyncOptions{
 					Target:       target,
 					DryRun:       false,

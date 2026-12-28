@@ -895,13 +895,15 @@ func (s *Server) configImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	settingsChanged := false
-	if syncRes, syncErr := antigravity.SyncTargets(next.Normalize(), antigravity.MultiSyncOptions{
-		Target:       "all",
-		DryRun:       false,
-		Backup:       true,
-		GatewayAlive: true,
-	}); syncErr == nil {
-		settingsChanged = syncRes.Changed
+	if !next.Antigravity.IntegrationDisabled {
+		if syncRes, syncErr := antigravity.SyncTargets(next.Normalize(), antigravity.MultiSyncOptions{
+			Target:       "all",
+			DryRun:       false,
+			Backup:       true,
+			GatewayAlive: true,
+		}); syncErr == nil {
+			settingsChanged = syncRes.Changed
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":              true,

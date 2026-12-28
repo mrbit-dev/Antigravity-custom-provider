@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestControlPlaneCRUDProbeToolTestRoutingAndExport(t *testing.T) {
@@ -369,6 +370,16 @@ func TestSyncAntigravityRemovePersistsDisabledAndReenablesOnApply(t *testing.T) 
 		t.Fatalf("expected arg-luna plugin and sidecar removed from config.json, got: %s", rawAfterRemove)
 	}
 
+	// While IntegrationDisabled=true, PUT /api/v1/config?sync=1 must NOT re-sync Antigravity.
+	putBody, _ := json.Marshal(loaded)
+	putReq := httptest.NewRequest(http.MethodPut, "/api/v1/config?sync=1", strings.NewReader(string(putBody)))
+	putReq.RemoteAddr = "127.0.0.1:54321"
+	putRec := httptest.NewRecorder()
+	s.http.Handler.ServeHTTP(putRec, putReq)
+	if putRec.Code != http.StatusOK || strings.Contains(putRec.Body.String(), `"sync":`) {
+		t.Fatalf("expected PUT /api/v1/config?sync=1 to skip Antigravity sync when IntegrationDisabled=true, got %d %s", putRec.Code, putRec.Body.String())
+	}
+
 	// Re-applying integration should clear IntegrationDisabled=false and re-register plugin.
 	if rec := do(`{"target":"cli","dryRun":false,"remove":false}`); rec.Code != http.StatusOK {
 		t.Fatalf("apply integration failed: %d %s", rec.Code, rec.Body.String())
@@ -386,5 +397,36 @@ func TestSyncAntigravityRemovePersistsDisabledAndReenablesOnApply(t *testing.T) 
 	}
 	if !strings.Contains(string(rawAfterApply), `"arg-luna"`) {
 		t.Fatalf("expected arg-luna plugin restored after apply, got: %s", rawAfterApply)
+	}
+}
+
+func TestShutdownEndpointInvokesCallback(t *testing.T) {
+	t.Setenv("ARG_LUNA_ADMIN_TOKEN", "")
+	t.Setenv("ARG_LUNA_REQUIRE_ADMIN_TOKEN", "")
+	cfg := config.Default()
+	rt, err := router.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(cfg, rt, &telemetry.Store{}, slog.Default())
+	called := make(chan struct{}, 1)
+	s.SetShutdownFunc(func() {
+		select {
+		case called <- struct{}{}:
+		default:
+		}
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/shutdown", strings.NewReader(`{}`))
+	req.RemoteAddr = "127.0.0.1:54321"
+	rec := httptest.NewRecorder()
+	s.http.Handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"shuttingDown":true`) {
+		t.Fatalf("unexpected shutdown response: %d %s", rec.Code, rec.Body.String())
+	}
+	select {
+	case <-called:
+	case <-time.After(2 * time.Second):
+		t.Fatalf("expected shutdown callback to be invoked")
 	}
 }

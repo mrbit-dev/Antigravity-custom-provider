@@ -555,9 +555,12 @@ func runInstall(args []string, store *config.Store) error {
 	if err != nil {
 		return err
 	}
-	if syncFlag && !dry && c.Antigravity.IntegrationDisabled {
-		c.Antigravity.IntegrationDisabled = false
-		_ = store.Save(c)
+	if !dry {
+		wantDisabled := !syncFlag
+		if c.Antigravity.IntegrationDisabled != wantDisabled {
+			c.Antigravity.IntegrationDisabled = wantDisabled
+			_ = store.Save(c)
+		}
 	}
 	listenAddr := net.JoinHostPort(c.Server.Host, strconv.Itoa(c.Server.Port))
 	svcDesc, err := service.InstallUserService(exe, servicePath, dry, !noStart, listenAddr)
@@ -578,12 +581,15 @@ func runInstall(args []string, store *config.Store) error {
 	if pluginPath == "" {
 		pluginPath = plugin.DefaultInstallPath()
 	}
-	plugRes, err := plugin.Install(pluginPath, dry)
-	if err != nil {
-		return err
+	var plugRes plugin.Result
+	if dry || syncFlag || customPlug {
+		plugRes, err = plugin.Install(pluginPath, dry)
+		if err != nil {
+			return err
+		}
 	}
 	regChanged := false
-	if !dry && !customPlug {
+	if !dry && syncFlag && !customPlug {
 		regChanged, err = plugin.RegisterInAntigravityConfig("", true, false)
 		if err != nil {
 			return err
@@ -1124,6 +1130,9 @@ func runSyncAntigravity(args []string, store *config.Store) error {
 		if _, err := plugin.Install(plugin.DefaultInstallPath(), false); err == nil {
 			_, _ = plugin.RegisterInAntigravityConfig("", true, false)
 		}
+		if exe, err := os.Executable(); err == nil && exe != "" {
+			_, _ = service.InstallUserService(exe, "", false, false, "")
+		}
 	}
 	return json.NewEncoder(os.Stdout).Encode(res)
 }
@@ -1145,6 +1154,7 @@ func serve(store *config.Store) error {
 	s := server.NewWithStore(cfg, store, r, &telemetry.Store{}, logger)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	s.SetShutdownFunc(stop)
 	var listening atomic.Bool
 	errCh := make(chan error, 1)
 	go func() {

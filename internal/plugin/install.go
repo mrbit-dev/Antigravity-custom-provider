@@ -146,6 +146,7 @@ app.api('/api/antigravity/status', () => proxyGateway('/api/v1/antigravity/statu
 app.api('/api/antigravity/sync', (data) => proxyGateway('/api/v1/antigravity/sync', { method: 'POST', body: JSON.stringify(data || {}) }), 'POST');
 app.api('/api/reload', () => proxyGateway('/api/v1/reload', { method: 'POST', body: '{}' }), 'POST');
 app.api('/api/plugin/status', () => proxyGateway('/api/v1/plugin/status'), 'GET');
+app.api('/api/shutdown', () => proxyGateway('/api/v1/shutdown', { method: 'POST', body: '{}' }), 'POST');
 app.api('/api/update/check', () => proxyGateway('/api/v1/update/check?force=true'), 'GET');
 
 app.run();

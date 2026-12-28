@@ -98,6 +98,11 @@
       'update.check': 'Check now',
       'update.reload': 'Hot Reload Config',
       'update.plugin': 'Plugin Status',
+      'update.shutdown': 'Shutdown Studio',
+      'shutdown.title': 'Shutdown Luna Studio & Gateway',
+      'shutdown.msg': 'Stop the local Arg-Luna gateway now and clean up active Windows environment variables so Antigravity continues working normally?',
+      'shutdown.confirm': 'Shutdown',
+      'shutdown.done': 'Gateway is shutting down...',
       'advanced.token_diag': 'Admin token & raw diagnostic output'
     },
     vi: {
@@ -194,6 +199,11 @@
       'update.check': 'Kiểm tra cập nhật',
       'update.reload': 'Nạp lại Config',
       'update.plugin': 'Trạng thái Plugin',
+      'update.shutdown': 'Tắt Studio',
+      'shutdown.title': 'Tắt Luna Studio & Gateway',
+      'shutdown.msg': 'Dừng tiến trình Arg-Luna trên máy và dọn biến môi trường Windows đang bật để Antigravity vẫn hoạt động bình thường?',
+      'shutdown.confirm': 'Tắt ngay',
+      'shutdown.done': 'Đang tắt gateway...',
       'advanced.token_diag': 'Admin token & nhật ký chẩn đoán thô'
     }
   };
@@ -398,6 +408,24 @@
   };
 
   document.getElementById('btn-refresh').onclick = () => loadAll();
+  const triggerShutdown = () => {
+    askConfirm(t('shutdown.title'), t('shutdown.msg'), t('shutdown.confirm'), async () => {
+      const res = await api('/api/v1/shutdown', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      logDiag('POST /api/v1/shutdown', res);
+      if (res.ok) {
+        toast(t('shutdown.done'), 'warn');
+        statusPill.className = 'live err';
+        statusLabel.textContent = t('status.offline');
+        document.getElementById('alert-offline').classList.remove('hidden');
+      } else {
+        toast((res.data && res.data.error) || ('HTTP ' + res.status), 'err');
+      }
+    });
+  };
+  const shutdownHeaderBtn = document.getElementById('btn-shutdown');
+  if (shutdownHeaderBtn) shutdownHeaderBtn.onclick = triggerShutdown;
+  const shutdownAdvBtn = document.getElementById('btn-shutdown-adv');
+  if (shutdownAdvBtn) shutdownAdvBtn.onclick = triggerShutdown;
   document.getElementById('btn-retry-offline').onclick = () => loadAll();
   document.getElementById('btn-welcome-connect').onclick = () => switchTab('connect');
   document.getElementById('btn-connect-models').onclick = () => switchTab('connect');

@@ -380,7 +380,17 @@ func SyncTargets(cfg config.Config, opts MultiSyncOptions) (MultiSyncResult, err
 					Reason:    "gateway not listening on /healthz; user env stays clean until serve starts",
 				}
 			}
-			if !opts.Remove {
+			if opts.Remove {
+				lp := opts.LauncherPath
+				if lp == "" {
+					lp = DefaultWindowsLauncherPath()
+				}
+				if lp != "" && !opts.DryRun {
+					if err := os.Remove(lp); err == nil {
+						out.Launcher = &TargetResult{Name: "launcher", Path: lp, Changed: true}
+					}
+				}
+			} else {
 				l := WriteWindowsLauncher(cfg, opts.LauncherPath, opts.DryRun)
 				out.Launcher = &l
 				if out.WinEnv != nil && l.Path != "" {

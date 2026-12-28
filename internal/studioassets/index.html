@@ -34,6 +34,9 @@
         <button type="button" class="icon-btn" id="btn-theme" title="Theme: auto" aria-label="Toggle color theme">
           <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.75v1.5M8 12.75v1.5M3.58 3.58l1.06 1.06M11.36 11.36l1.06 1.06M1.75 8h1.5M12.75 8h1.5M3.58 12.42l1.06-1.06M11.36 4.64l1.06-1.06"/></svg>
         </button>
+        <button type="button" class="icon-btn" id="btn-shutdown" title="Shutdown Studio" aria-label="Shutdown Studio">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v5"/><path d="M4.8 4.2a5.25 5.25 0 1 0 6.4 0"/></svg>
+        </button>
       </div>
     </div>
     <nav class="tabs" id="tabs" role="tablist" aria-label="Luna Studio sections">
@@ -424,6 +427,7 @@
             <button type="button" class="btn btn-sm" id="checkUpdateBtn" data-i18n="update.check">Check now</button>
             <button type="button" class="btn btn-sm" id="reloadBtn" data-i18n="update.reload">Hot Reload Config</button>
             <button type="button" class="btn btn-sm" id="pluginStatusBtn" data-i18n="update.plugin">Plugin Status</button>
+            <button type="button" class="btn btn-sm btn-danger" id="btn-shutdown-adv" data-i18n="update.shutdown">Shutdown Studio</button>
           </div>
         </div>
         <div class="mut" id="update-status-line">Installed version: —</div>

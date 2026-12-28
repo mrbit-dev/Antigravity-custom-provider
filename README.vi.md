@@ -200,16 +200,18 @@ arg-luna uninstall --apply     # Gỡ bỏ sạch service, HKCU env, plugin và 
 
 Mở **Luna Studio** từ mục **Plugins** trong Antigravity hoặc trên trình duyệt tại **`http://127.0.0.1:27128/studio`**:
 
-- **19 Preset có sẵn:** Vào **Connect**, chọn preset (`OpenAI`, `Anthropic`, `OpenRouter`, `DeepSeek`, `Gemini`, `Groq`, `Mistral`, `xAI`, `MiniMax`, `Qwen`, `Kimi`, `Kiro`, `Together`, `Fireworks`, `Cerebras`, `SambaNova`, `SiliconFlow`, `Hugging Face`, `Workers AI`, `Ollama`, `LM Studio`, `vLLM`, `llama.cpp`, ...), nhập API key (lưu mã hóa) hoặc tên biến môi trường và bấm **Add provider**.
-- **Custom Provider / Proxy:** Điền `Provider ID`, `API Format`, `Base URL`, dán key vào `API Key` (hoặc nhập tên biến vào `API Key Env`) rồi lưu để tự động lấy danh sách model qua `/models`.
-- **Model chạy trên máy:** Bấm **Detect local** → **Quick Add Detected** / **Add & Sync All**, hoặc chạy lệnh:
+- **19 Preset có sẵn:** Vào **Nguồn AI (`Providers`)**, chọn preset (`OpenAI`, `Anthropic`, `OpenRouter`, `DeepSeek`, `Gemini`, `Groq`, `Mistral`, `xAI`, `MiniMax`, `Qwen`, `Kimi`, `Kiro`, `Together`, `Fireworks`, `Cerebras`, `SambaNova`, `SiliconFlow`, `Hugging Face`, `Workers AI`, `Ollama`, `LM Studio`, `vLLM`, `llama.cpp`, ...), nhập API key (lưu mã hóa) hoặc tên biến môi trường và bấm **Thêm provider**.
+- **Model chạy trên máy:** Ở Khu vực 2 (**Tự động dò Model chạy Local**), bấm **Quét local** → **Thêm nhanh đã quét** / **Thêm & Đồng bộ tất cả**, hoặc chạy lệnh:
   ```powershell
   arg-luna detect-local --add --sync --json
   ```
+- **Custom Provider / Proxy:** Ở Khu vực 3, điền `Provider ID`, `API Format`, `Base URL`, dán key vào `API Key` (hoặc nhập tên biến vào `API Key Env`) rồi lưu để tự động lấy danh sách model qua `/models`.
+- **ChatGPT Web OAuth & Multi-Account Pool:** Ở Khu vực 4, đăng nhập ChatGPT Plus/Pro/Team bằng trình duyệt (OAuth PKCE) hoặc gộp nhiều tài khoản để tự xoay vòng.
 
-### 3. Đồng bộ & Khởi động lại Antigravity
+### 3. Đồng bộ & Khởi động lại Antigravity (hoặc Agent khác)
 
-- Bấm **Apply integration** trong **Luna Studio → More → Integration** (hoặc chạy `arg-luna sync-antigravity --target=all --apply`).
+- Bấm **Áp dụng tích hợp** trong **Luna Studio → Điều phối (`Orchestrate`) → Cầu nối Agent (`Agent Bridge`)** (hoặc chạy `arg-luna sync-antigravity --target=all --apply`). Khi bấm **Gỡ tích hợp**, tool tháo sạch cả 4 điểm (settings, Windows User Env, plugin + sidecar và tự khởi động cùng máy).
+- Ngay trong mục **Cầu nối Agent**, anh cũng có thể xem trước (`Preview`), áp dụng (`Apply`) hoặc gỡ (`Remove`) độc lập cho **Claude Code** (`~/.claude/settings.json`), **OpenAI Codex CLI** (`~/.codex/config.toml`) và **OpenCode** (`~/.config/opencode/opencode.jsonc`).
 - Đóng hoàn toàn ứng dụng Antigravity (App/IDE) và mở lại (hoặc chạy `%APPDATA%\arg-luna\launch-antigravity.cmd` trên Windows; dùng `arg-luna agy` cho bản CLI).
 - Chọn model của bạn (hoặc `Luna <model>` / route `arg-luna/...`) trong danh sách model của Antigravity.
 
@@ -227,13 +229,13 @@ Mở **Luna Studio** từ mục **Plugins** trong Antigravity hoặc trên trìn
 
 | Tab | Chức năng |
 |---|---|
-| **Models** | Tìm kiếm model/provider, gạt công tắc bật/tắt nhanh, thêm model/alias thủ công, chạy **Probe** (kiểm tra phản hồi) & **Tool Test** (kiểm tra gọi hàm), đặt model mặc định. |
-| **Usage** | Thanh KPI (`Requests`, `Cache hit rate`, `Average latency`, `Total tokens`), thống kê chi tiết từng provider, biểu đồ SVG lưu lượng `24h`/`14d`, xóa metrics, reset circuit breaker, **Export JSON / Export CSV**. |
-| **Connect** | 19 preset (All/Cloud/Local), quét **Detect local**, khung **Custom Provider / Proxy** tự fetch `/models`, quản lý **Accounts & Multi-Account Pool** (`fill-first` / `round-robin`, cooldown 429, sticky window, OAuth PKCE). |
-| **More** | **Activity** (lọc `All` / `Errors` / `Stream`, tìm theo model/status/lỗi); **Routing** (`Default model`, thứ tự fallback, gán slot `Orchestrator` / `Executor` / `Swarm`, tự động fallback `429/5xx`, giới hạn RPM/concurrency); **Integration** (kiểm tra trạng thái từng target, bật `Unlock Orchestrator mode` / `Gateway Mode`, Dry-run, Apply/Remove sync, copy JSON `settings.json`). |
-| **Advanced** | Xuất/nhập cấu hình đã ẩn secret (`JSON` hoặc `Base64`, chế độ `Merge` hoặc `Replace`), kiểm tra phiên bản mới, **Hot Reload Config**, **Plugin Status**, ô nhập Admin token và xem log raw. |
+| **Danh mục (`Catalog`)** | Tìm kiếm model/provider, lọc `Tất cả / Đang bật / Đang tắt / Miễn phí`, nút **Bật hết / Tắt hết** hàng loạt (rất tiện cho OpenRouter 450+ model), phân trang 10 model/trang, bật/tắt tức thì, chạy **Probe** & **Tool Test**, đặt model mặc định. |
+| **Giám sát (`Telemetry`)** | 4 thẻ KPI kèm tỉ lệ `% ok`, biểu đồ SVG `24h`/`14d` chuyển đổi giữa **Request** và **Token**, thanh **Cơ cấu token** (`Đầu vào / Đầu ra / Đã cache`), **Top mô hình**, pill mã HTTP / Endpoint / Circuit breaker, hiệu năng từng provider, bảng request gần đây và **Export JSON / CSV**. |
+| **Nguồn AI (`Providers`)** | Chia rõ 5 khu vực: **1. Preset Cloud & Local** (19 preset), **2. Tự động dò Model chạy Local** (Ollama/LM Studio/vLLM/llama.cpp), **3. Custom Provider / Proxy** tự fetch `/models`, **4. Tài khoản, ChatGPT Web OAuth & Multi-Account Pool**, **5. Nhà cung cấp đã kết nối**. |
+| **Điều phối (`Orchestrate`)** | **Luồng thực thi (`Live Trace`)** lọc `Tất cả / Lỗi / Stream` dạng bảng chi tiết; **Tuyến & Vai trò (`Route & Slots`)** sơ đồ 4 bước, model mặc định/fallback, slot `Orchestrator / Executor / Swarm`, giới hạn Guardrails; **Cầu nối Agent (`Agent Bridge`)** đồng bộ 4 điểm đối xứng cho Antigravity và tích hợp độc lập cho **Claude Code**, **OpenAI Codex CLI**, **OpenCode**. |
+| **Hệ thống (`System`)** | Xuất/nhập cấu hình đã ẩn secret (`JSON` hoặc `Base64`, `Merge` hoặc `Replace`), kiểm tra phiên bản mới, **Nạp lại Config**, **Trạng thái Plugin**, nút **Tắt Studio (`Shutdown`)**, ô nhập Admin token và xem log raw. |
 
-Thanh tiêu đề hỗ trợ chuyển nhanh ngôn ngữ **`EN | VI`**, đổi giao diện **`Auto | Light | Dark`**, **`Refresh`**, trạng thái gateway và nút **`Save & Apply`**.
+Thanh tiêu đề hỗ trợ chuyển nhanh ngôn ngữ **`EN | VI`**, đổi sáng/tối **`Sáng ↔ Tối`** tức thì, **`Refresh`**, nút nguồn **`Tắt Studio`**, trạng thái gateway và nút **`Save & Apply`**.
 
 ### Endpoint HTTP của Gateway
 

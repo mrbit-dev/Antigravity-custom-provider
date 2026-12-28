@@ -200,16 +200,18 @@ arg-luna uninstall --apply     # Cleanly removes service, HKCU env, plugin & syn
 
 Open **Luna Studio** directly inside Antigravity's **Plugins** panel or in your browser at **`http://127.0.0.1:27128/studio`**:
 
-- **Built-in Presets (19):** Open **Connect**, choose a preset (`OpenAI`, `Anthropic`, `OpenRouter`, `DeepSeek`, `Gemini`, `Groq`, `Mistral`, `xAI`, `MiniMax`, `Qwen`, `Kimi`, `Kiro`, `Together`, `Fireworks`, `Cerebras`, `SambaNova`, `SiliconFlow`, `Hugging Face`, `Workers AI`, `Ollama`, `LM Studio`, `vLLM`, `llama.cpp`, etc.), enter your API key (stored encrypted) or env var name, and click **Add provider**.
-- **Custom Provider / Proxy:** Fill in `Provider ID`, `API Format`, `Base URL`, optional encrypted `API Key` (or `API Key Env` var name), and keep **Auto-fetch `/models`** toggled on to pull available models automatically.
-- **Local Runtimes:** Click **Detect local** → **Quick Add Detected** / **Add & Sync All**, or run:
+- **Built-in Presets (19):** Open **Providers**, choose a preset (`OpenAI`, `Anthropic`, `OpenRouter`, `DeepSeek`, `Gemini`, `Groq`, `Mistral`, `xAI`, `MiniMax`, `Qwen`, `Kimi`, `Kiro`, `Together`, `Fireworks`, `Cerebras`, `SambaNova`, `SiliconFlow`, `Hugging Face`, `Workers AI`, `Ollama`, `LM Studio`, `vLLM`, `llama.cpp`, etc.), enter your API key (stored encrypted) or env var name, and click **Add provider**.
+- **Local Runtimes:** In Zone 2 (**Local Runtime Auto-Discovery**), click **Scan local** → **Quick Add Detected** / **Add & Sync All**, or run:
   ```powershell
   arg-luna detect-local --add --sync --json
   ```
+- **Custom Provider / Proxy:** In Zone 3, fill in `Provider ID`, `API Format`, `Base URL`, optional encrypted `API Key` (or `API Key Env` var name), and keep **Auto-fetch `/models`** toggled on to pull available models automatically.
+- **ChatGPT Web OAuth & Multi-Account Pool:** In Zone 4, sign in with a paid ChatGPT Plus/Pro/Team account via browser OAuth PKCE or pool multiple accounts per provider.
 
-### 3. Sync & Restart Antigravity
+### 3. Sync & Restart Antigravity (or Other Agents)
 
-- Click **Apply integration** in **Luna Studio → More → Integration** (or run `arg-luna sync-antigravity --target=all --apply`).
+- Click **Apply integration** in **Luna Studio → Orchestrate → Agent Bridge** (or run `arg-luna sync-antigravity --target=all --apply`). Clicking **Remove integration** cleanly detaches all 4 integration points (settings, Windows User Env, plugin + sidecar, and OS auto-start).
+- In the same **Agent Bridge** view, you can also preview, apply, or remove independent integrations for **Claude Code** (`~/.claude/settings.json`), **OpenAI Codex CLI** (`~/.codex/config.toml`), and **OpenCode** (`~/.config/opencode/opencode.jsonc`).
 - Quit Antigravity App/IDE completely and reopen it (or run `%APPDATA%\arg-luna\launch-antigravity.cmd` on Windows, or `arg-luna agy` for `agy` CLI).
 - Pick your model (or `Luna <model>` / `arg-luna/...` route) in the Antigravity model selector.
 
@@ -227,13 +229,13 @@ Open **Luna Studio** directly inside Antigravity's **Plugins** panel or in your 
 
 | Tab | Capabilities |
 |---|---|
-| **Models** | Search models/providers, toggle models on/off, manually add models/aliases, trigger `Probe` (inference check) & `Tool Test` (real function-call check), set default model. |
-| **Usage** | Live KPI strip (`Requests`, `Cache hit rate`, `Average latency`, `Total tokens`), per-provider usage breakdown, SVG `24h`/`14d` traffic chart, `Clear metrics`, `Reset breakers`, `Export JSON` / `Export CSV`. |
-| **Connect** | 19 provider presets (All/Cloud/Local), `Detect local` scanner, `Custom Provider / Proxy` with `/models` auto-fetch, `Accounts & Multi-Account Pool` (`fill-first` / `round-robin`, 429 cooldowns, sticky window, PKCE OAuth start), encrypted secret input. |
-| **More** | **Activity** feed (filter `All` / `Errors` / `Stream`, search endpoints/models/errors); **Routing** (`Default model`, fallback order, `Orchestrator`/`Executor`/`Swarm` slot mapping, `429/5xx` fallback toggle, guardrails); **Integration** (live target inspection, `Unlock Orchestrator mode`, `Gateway Mode`, Dry-run preview, Apply/Remove sync, copy `settings.json` snippet). |
-| **Advanced** | Redacted config `Export` / `Import` (`JSON` or `Base64`, `Merge` or `Replace`), version update checker (`Check now`), `Hot Reload Config`, `Plugin Status`, optional admin token box & diagnostic output. |
+| **Catalog** (`Danh mục`) | Search models/providers, filter by `All / Enabled / Disabled / Free`, bulk `Enable all / Disable all` for large catalogs (e.g. OpenRouter 450+ models), 10-per-page pagination, optimistic instant toggles, `Probe` (inference check) & `Tool Test` (real function-call check), set default model. |
+| **Telemetry** (`Giám sát`) | 4 accented KPI cards with success rate badge, `24h`/`14d` SVG chart switching between **Requests** and **Tokens**, visual **Token composition** bar (`Input / Output / Cached`), **Top models** bars, **HTTP status / Endpoints / Circuit breakers** pills, **Provider performance**, recent requests table, `Reset breakers`, `Clear metrics`, `Export JSON / CSV`. |
+| **Providers** (`Nguồn AI`) | 5 structured zones: **1. Quick Cloud & Local Presets** (19 presets), **2. Local Runtime Auto-Discovery** (Ollama/LM Studio/vLLM/llama.cpp), **3. Custom Provider / Proxy Gateway** with `/models` auto-fetch, **4. Accounts, ChatGPT Web OAuth & Multi-Account Pool** (`fill-first` / `round-robin`, 429 cooldowns), **5. Configured Providers**. |
+| **Orchestrate** (`Điều phối`) | **Live Trace** (`Luồng thực thi` — filter `All / Errors / Stream`, search endpoints/models/errors); **Route & Slots** (`Tuyến & Vai trò` — 4-step pipeline, default/fallback chain, `Orchestrator`/`Executor`/`Swarm` slots, guardrails); **Agent Bridge** (`Cầu nối Agent` — 4-tile Antigravity sync with strict Apply/Remove symmetry + one-click Preview/Apply/Remove for **Claude Code**, **OpenAI Codex CLI**, and **OpenCode**). |
+| **System** (`Hệ thống`) | Redacted config `Export` / `Import` (`JSON` or `Base64`, `Merge` or `Replace`), version update checker (`Check now`), `Hot Reload Config`, `Plugin Status`, **Shutdown Studio**, optional admin token box & raw diagnostic output. |
 
-Top header supports **`EN | VI`** live language switching, **`Theme`** (`Auto` / `Light` / `Dark`), **`Refresh`**, gateway status badge, and **`Save & Apply`**.
+Top header supports **`EN | VI`** live language switching, instant **`Light ↔ Dark`** toggle, **`Refresh`**, **`Shutdown`** button, gateway status badge, and **`Save & Apply`**.
 
 ### Gateway HTTP APIs
 

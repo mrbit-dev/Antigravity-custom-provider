@@ -555,6 +555,10 @@ func runInstall(args []string, store *config.Store) error {
 	if err != nil {
 		return err
 	}
+	if syncFlag && !dry && c.Antigravity.IntegrationDisabled {
+		c.Antigravity.IntegrationDisabled = false
+		_ = store.Save(c)
+	}
 	listenAddr := net.JoinHostPort(c.Server.Host, strconv.Itoa(c.Server.Port))
 	svcDesc, err := service.InstallUserService(exe, servicePath, dry, !noStart, listenAddr)
 	if err != nil {
@@ -635,6 +639,9 @@ func runUninstall(args []string, store *config.Store) error {
 	}
 	if purge && !dry {
 		_ = os.Remove(store.Path())
+	} else if !dry && !c.Antigravity.IntegrationDisabled {
+		c.Antigravity.IntegrationDisabled = true
+		_ = store.Save(c)
 	}
 	if svcErr != nil {
 		return svcErr
@@ -1101,9 +1108,16 @@ func runSyncAntigravity(args []string, store *config.Store) error {
 	default:
 		opts.CLIPath = path
 	}
+	if !opts.DryRun && c.Antigravity.IntegrationDisabled != opts.Remove {
+		c.Antigravity.IntegrationDisabled = opts.Remove
+		_ = store.Save(c)
+	}
 	res, err := antigravity.SyncTargets(c, opts)
 	if err != nil {
 		return err
+	}
+	if !opts.DryRun && opts.Remove {
+		_, _ = service.UninstallUserService("", false)
 	}
 	return json.NewEncoder(os.Stdout).Encode(res)
 }

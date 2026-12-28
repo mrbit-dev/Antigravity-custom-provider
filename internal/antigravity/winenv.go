@@ -92,6 +92,11 @@ func ensureWindowsUserEnvWith(reg envRegistry, cfg config.Config, dry bool) WinE
 		res.Reason = "disabled via ARG_LUNA_NO_USER_ENV=1"
 		return res
 	}
+	if cfg.Antigravity.IntegrationDisabled {
+		res.Skipped = true
+		res.Reason = "integration disabled by user"
+		return res
+	}
 
 	endpoint := modelEndpoint(cfg)
 	ownedRaw, _, _ := reg.Get(winEnvOwnershipVar)

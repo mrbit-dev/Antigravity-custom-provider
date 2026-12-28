@@ -94,14 +94,15 @@ type OAuthProfileConfig struct {
 }
 
 type AntigravityConfig struct {
-	OrchestratorModel  string            `json:"orchestratorModel,omitempty"`
-	ExecutorModel      string            `json:"executorModel,omitempty"`
-	SwarmModel         string            `json:"swarmModel,omitempty"`
-	SubagentModels     map[string]string `json:"subagentModels,omitempty"`
-	EnableRoleMapping  bool              `json:"enableRoleMapping,omitempty"`
-	UnlockOrchestrator bool              `json:"unlockOrchestrator,omitempty"`
-	GatewayMode        bool              `json:"gatewayMode,omitempty"`
-	ExtraOrchestrators []string          `json:"extraOrchestrators,omitempty"`
+	OrchestratorModel   string            `json:"orchestratorModel,omitempty"`
+	ExecutorModel       string            `json:"executorModel,omitempty"`
+	SwarmModel          string            `json:"swarmModel,omitempty"`
+	SubagentModels      map[string]string `json:"subagentModels,omitempty"`
+	EnableRoleMapping   bool              `json:"enableRoleMapping,omitempty"`
+	UnlockOrchestrator  bool              `json:"unlockOrchestrator,omitempty"`
+	GatewayMode         bool              `json:"gatewayMode,omitempty"`
+	IntegrationDisabled bool              `json:"integrationDisabled,omitempty"`
+	ExtraOrchestrators  []string          `json:"extraOrchestrators,omitempty"`
 }
 
 func (c Config) normalizeDefaults() Config {

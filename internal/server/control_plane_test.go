@@ -309,3 +309,59 @@ func TestControlPlaneExportImportSeriesResetAndSync(t *testing.T) {
 		t.Fatalf("put config sync=1 failed: %d %s", putRec.Code, putRec.Body.String())
 	}
 }
+
+func TestSyncAntigravityRemovePersistsDisabledAndReenablesOnApply(t *testing.T) {
+	t.Setenv("ARG_LUNA_ADMIN_TOKEN", "")
+	t.Setenv("ARG_LUNA_REQUIRE_ADMIN_TOKEN", "")
+	t.Setenv("ARG_LUNA_NO_USER_ENV", "1")
+	tmpHome := t.TempDir()
+	t.Setenv("HOME", tmpHome)
+	t.Setenv("USERPROFILE", tmpHome)
+	t.Setenv("APPDATA", filepath.Join(tmpHome, "AppData", "Roaming"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmpHome, ".config"))
+	cfgPath := filepath.Join(tmpHome, "config.json")
+	t.Setenv("ARG_LUNA_CONFIG", cfgPath)
+
+	store := config.NewStore(cfgPath)
+	cfg := config.Default()
+	if err := store.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	rt, err := router.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewWithStore(cfg, store, rt, &telemetry.Store{}, slog.Default())
+
+	do := func(body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/antigravity/sync", strings.NewReader(body))
+		req.RemoteAddr = "127.0.0.1:54321"
+		rec := httptest.NewRecorder()
+		s.http.Handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// Remove integration should persist IntegrationDisabled=true.
+	if rec := do(`{"target":"cli","dryRun":false,"remove":true}`); rec.Code != http.StatusOK {
+		t.Fatalf("remove integration failed: %d %s", rec.Code, rec.Body.String())
+	}
+	loaded, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !loaded.Antigravity.IntegrationDisabled {
+		t.Fatalf("expected IntegrationDisabled=true after remove")
+	}
+
+	// Re-applying integration should clear IntegrationDisabled=false.
+	if rec := do(`{"target":"cli","dryRun":false,"remove":false}`); rec.Code != http.StatusOK {
+		t.Fatalf("apply integration failed: %d %s", rec.Code, rec.Body.String())
+	}
+	loaded, err = store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Antigravity.IntegrationDisabled {
+		t.Fatalf("expected IntegrationDisabled=false after apply")
+	}
+}

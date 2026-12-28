@@ -6,6 +6,7 @@ import (
 	"arg-luna/internal/config"
 	"arg-luna/internal/discovery"
 	"arg-luna/internal/presets"
+	"arg-luna/internal/service"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -191,6 +192,25 @@ func (s *Server) syncAntigravity(w http.ResponseWriter, r *http.Request) {
 	if target == "" {
 		target = "cli"
 	}
+	if !dry {
+		if remove && !cfg.Antigravity.IntegrationDisabled {
+			next := cfg
+			next.Antigravity.IntegrationDisabled = true
+			if _, err := s.saveAndApplyConfig(next); err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				return
+			}
+			cfg = next
+		} else if !remove && cfg.Antigravity.IntegrationDisabled {
+			next := cfg
+			next.Antigravity.IntegrationDisabled = false
+			if _, err := s.saveAndApplyConfig(next); err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				return
+			}
+			cfg = next
+		}
+	}
 	res, err := antigravity.SyncTargets(cfg, antigravity.MultiSyncOptions{
 		Target:       target,
 		DryRun:       dry,
@@ -201,6 +221,10 @@ func (s *Server) syncAntigravity(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
+	}
+	if !dry && remove {
+		// Also remove OS auto-start entry so rebooting does not silently re-launch arg-luna.
+		_, _ = service.UninstallUserService("", false)
 	}
 	writeJSON(w, http.StatusOK, res)
 }

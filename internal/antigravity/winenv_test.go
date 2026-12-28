@@ -108,6 +108,13 @@ func TestWindowsUserEnvSetsDefaultKeyWhenAbsentAndRespectsOptOut(t *testing.T) {
 	}
 
 	t.Setenv("ARG_LUNA_NO_USER_ENV", "")
+	cfg.Antigravity.IntegrationDisabled = true
+	disabled := ensureWindowsUserEnvWith(reg, cfg, false)
+	if !disabled.Skipped || disabled.Applied {
+		t.Fatalf("expected skip when integration disabled: %+v", disabled)
+	}
+	cfg.Antigravity.IntegrationDisabled = false
+
 	applied := ensureWindowsUserEnvWith(reg, cfg, false)
 	if !applied.Applied || reg.user["GEMINI_API_KEY"] != "arg-luna-local" {
 		t.Fatalf("expected arg-luna-local key: %+v user=%+v", applied, reg.user)
